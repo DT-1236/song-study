@@ -171,6 +171,7 @@ One bucket over is normal variance and needs no post-mortem.
 | 2026-10-24 | Backlog sweep 13                                                       | #165 | /code-review (1 subagent) and fixes    | Opus 5.5, medium            | —    | 45    | 5.4M       | 23k    | L    |
 | 2026-11-19 | Enroll common words first (JMDict bands, kanji rank)                   | #166 | initial pass                           | Opus 5.5, high              | M    | 52    | 5.0M       | 41k    | M    |
 | 2026-11-19 | Enroll common words first (JMDict bands, kanji rank)                   | #166 | /simplify (4 subagents)                | Opus 5.5, high              | S    | 43    | 3.4M       | 34k    | M    |
+| 2026-12-01 | Ignore option for every gloss                                          | #170 | initial pass                           | Opus 5.5, high              | —    | 23    | 1.5M       | 8k     | M    |
 
 ## Post-mortem log
 
