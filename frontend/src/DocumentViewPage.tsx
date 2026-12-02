@@ -1046,20 +1046,22 @@ function tokenDecisions({
       onTokensUpdated={onTokensUpdated}
     />
   )
+  const ignoreGloss = (ignored: Token[]) =>
+    ignored.length > 0 && (
+      <IgnoreGlossButton
+        targets={ignored}
+        documentId={documentId}
+        onTokensUpdated={onTokensUpdated}
+      />
+    )
   // Offered for every gloss, not just a missing one: ignoring a word also
-  // keeps it out of the study list.
+  // keeps it from being added to the study list. Next to an urgent
+  // correction, it's only for the targets that need one, so that "apply to
+  // all" can't also ignore an instance that a correction already glossed.
   const glossed = targets.filter((t) => t.gloss !== null)
-  const ignoreGloss = glossed.length > 0 && (
-    <IgnoreGlossButton
-      targets={glossed}
-      documentId={documentId}
-      onTokensUpdated={onTokensUpdated}
-    />
-  )
   const otherReading = !readingUrgent && !!readingOptions
   const otherCorrection = !correctionUrgent && !!correction
-  // With the correction while that's urgent, under "More options" otherwise.
-  const otherIgnore = !correctionUrgent && !!ignoreGloss
+  const otherIgnore = !correctionUrgent && glossed.length > 0
 
   return {
     urgent:
@@ -1075,7 +1077,7 @@ function tokenDecisions({
               <>
                 {readingUrgent && readingOptions}
                 {correctionUrgent && correction}
-                {correctionUrgent && ignoreGloss}
+                {correctionUrgent && ignoreGloss(missingGloss)}
               </>
             ),
           }
@@ -1090,7 +1092,7 @@ function tokenDecisions({
             </div>
           )}
           {otherCorrection && correction}
-          {otherIgnore && ignoreGloss}
+          {otherIgnore && ignoreGloss(glossed)}
         </>
       ) : null,
   }

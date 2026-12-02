@@ -23,6 +23,22 @@ so it can be picked up without re-deriving the reasoning.
   `_unit_word`). Ask the user for the wording first. Then change the button,
   the note, and the docstrings of `set_tokens_ignored` (`main.py`) and
   `_unit_word`. Sonnet 5, low: text only, once the wording is decided.
+- **Offer the ignore option only where it changes the study list.**
+  `tokenDecisions` offers it for every token with a gloss, including
+  particles, auxiliaries and the members of a predicate group after its
+  head. Cards skip those before they read `gloss_ignored`
+  (`is_grammar_word` in `_own_word`, and `_attached_grammar`), so the
+  option does nothing there. Send a flag with each token for whether it
+  can be studied on its own, as the backend decides it, and offer the
+  option only where it is set. Sonnet 5, medium: the flag must match the
+  rules in `cards.py`.
+- **Stop `frontend-install` on a broken or mismatched link.** The Makefile
+  skips the install whenever `frontend/node_modules` is a symlink, even if
+  the link is dangling or the worktree's `package-lock.json` differs from
+  the linked install's. Fail with a message in those cases. npm's
+  `node_modules/.package-lock.json` has a different shape from
+  `package-lock.json`, so compare with the main checkout's lockfile
+  instead. Haiku 4.5, low.
 - **Add a harness helper that opens "More options".** The selector
   `.more-options > summary` is typed by hand in
   `frontend/browser/checks/ignore-any-gloss.mjs`, `mobile-gloss-sheet.mjs`
