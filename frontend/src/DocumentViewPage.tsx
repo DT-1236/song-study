@@ -978,8 +978,8 @@ function PhraseFuriganaOptions({
 }
 
 // The decisions to make for `targets`, instances of one word: a reading,
-// from their options or typed in, and whether the ones with no gloss need
-// one. The first target with options supplies them — a word's options are
+// from their options or typed in, and whether the ones with a gloss need
+// it. The first target with options supplies them — a word's options are
 // the same wherever it has any, but not every instance is flagged.
 //
 // Split into the decisions an underline calls for, under their title, and
@@ -1046,17 +1046,20 @@ function tokenDecisions({
       onTokensUpdated={onTokensUpdated}
     />
   )
-  // Never offered without a correction, since a missing gloss makes even an
-  // OOV token offer one: it goes wherever the correction does.
-  const ignoreGloss = missingGloss.length > 0 && (
+  // Offered for every gloss, not just a missing one: ignoring a word also
+  // keeps it out of the study list.
+  const glossed = targets.filter((t) => t.gloss !== null)
+  const ignoreGloss = glossed.length > 0 && (
     <IgnoreGlossButton
-      targets={missingGloss}
+      targets={glossed}
       documentId={documentId}
       onTokensUpdated={onTokensUpdated}
     />
   )
   const otherReading = !readingUrgent && !!readingOptions
   const otherCorrection = !correctionUrgent && !!correction
+  // With the correction while that's urgent, under "More options" otherwise.
+  const otherIgnore = !correctionUrgent && !!ignoreGloss
 
   return {
     urgent:
@@ -1078,7 +1081,7 @@ function tokenDecisions({
           }
         : null,
     other:
-      otherReading || otherCorrection ? (
+      otherReading || otherCorrection || otherIgnore ? (
         <>
           {otherReading && (
             <div className="phrase-suggestion">
@@ -1087,7 +1090,7 @@ function tokenDecisions({
             </div>
           )}
           {otherCorrection && correction}
-          {otherCorrection && ignoreGloss}
+          {otherIgnore && ignoreGloss}
         </>
       ) : null,
   }
