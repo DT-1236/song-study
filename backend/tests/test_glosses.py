@@ -420,6 +420,29 @@ def test_english_lyrics_are_glossed_by_the_english_stub(committed_engine):
     assert english_sources() == processed
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't know what you're doing\nWe can't go, we won't go",
+        "Oh, oh, oh!\n\n(Yeah, yeah)\nLa-la-la",
+        'Verse 1:\n"Hello," she said — it\'s 3 a.m.\n\n[Chorus]\nGo!',
+        "We drove (300 miles)\nAnd then 12 more",
+        "ooh\nooh\nooh",
+        "Salt 'n' pepper ain't the same",
+        "It’s a curly apostrophe… and “quotes”",
+        "A",
+        "!!!",
+    ],
+)
+def test_text_with_no_japanese_tokenizes_as_english(committed_engine, text):
+    tokens = get_document_tokens(create_tokenized_document(text))
+
+    assert "".join(t.surface for t in tokens) == text
+    for t in tokens:
+        if any(c.isalpha() for c in t.surface):
+            assert t.is_english and t.gloss.source == "english_stub", t.surface
+
+
 # JMDict's entry for する, "to do".
 _TO_DO = 1157170
 

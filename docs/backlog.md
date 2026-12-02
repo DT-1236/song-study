@@ -4,6 +4,32 @@ Improvements a review turned up that weren't worth doing in the change that
 found them. Each entry says where it came from and what doing it would cost,
 so it can be picked up without re-deriving the reasoning.
 
+## /simplify on PRs #167–#170 (worktree install guard, split titles, ignore any gloss)
+
+- **Make the title split a rule of `repair_boundaries`.** `_split_titles`
+  in `backend/app/tokenization.py` is a second boundary pass wrapped around
+  `repair_boundaries` (`backend/app/resplit.py`), with its own copy of the
+  offset recount. Letting `repair_boundaries` take rules on one morpheme
+  beside its pair rules in `_RULES` puts all re-splitting and offsets in one
+  loop. It could also keep a title that is a JMDict headword whole, with
+  resplit's `_is_dictionary_word`, though no such title is known yet.
+  Costs: `repair_boundaries`' loop and the shape of its rules change.
+  Opus 5, medium: a wrong boundary or offset is silent in every document.
+- **Name the ignore option for what it does on a glossed word.** The option
+  is now offered for every gloss, but it still says "Ignore — no gloss
+  needed" and "Ignored: no gloss expected." (`IgnoreGlossButton` in
+  `frontend/src/DocumentViewPage.tsx`). On a word with a gloss, its effect
+  is to keep the word out of the study list (`cards.py`'s `_own_word` and
+  `_unit_word`). Ask the user for the wording first. Then change the button,
+  the note, and the docstrings of `set_tokens_ignored` (`main.py`) and
+  `_unit_word`. Sonnet 5, low: text only, once the wording is decided.
+- **Add a harness helper that opens "More options".** The selector
+  `.more-options > summary` is typed by hand in
+  `frontend/browser/checks/ignore-any-gloss.mjs`, `mobile-gloss-sheet.mjs`
+  and `mobile-select.mjs`. An `openMoreOptions(page, scope)` in
+  `frontend/browser/harness.mjs`, listed in `docs/browser-checks.md`,
+  removes the copies. Haiku 4.5, low.
+
 ## /simplify on PR #166 (enrolling common words first)
 
 - **Take a word's frequency band from its cached gloss entries.**

@@ -727,23 +727,22 @@ def _split_titles(morphemes: list[tuple[int, object]]) -> list[tuple[int, object
     gloss. app.phrase_merge still offers one that is a JMDict headword."""
     split: list[tuple[int, object]] = []
     for offset, m in morphemes:
-        pieces = (
-            list(m.split(sudachi_tokenizer.Tokenizer.SplitMode.B))
-            if tuple(m.part_of_speech()[:2]) == ("名詞", "固有名詞")
-            else []
-        )
-        if not any(piece.part_of_speech()[0] in _SENTENCE_POS for piece in pieces):
-            split.append((offset, m))
-            continue
-        # The title itself is dropped here. To show it in the gloss, it would
-        # have to be stored on the first piece's token: Sudachi has only its
-        # reading, and JMnedict has an English name for some famous works
-        # (走れメロス as "Run, Melos!") but not for most.
-        for piece in pieces:
-            split.append((offset, piece))
-            # Counted from the title's own offset, which repair_boundaries
-            # may have computed rather than taken from Sudachi.
-            offset += len(piece.surface())
+        if tuple(m.part_of_speech()[:2]) == ("名詞", "固有名詞"):
+            pieces = list(m.split(sudachi_tokenizer.Tokenizer.SplitMode.B))
+            if any(piece.part_of_speech()[0] in _SENTENCE_POS for piece in pieces):
+                # The title itself is dropped here. To show it in the gloss,
+                # it would have to be stored on the first piece's token:
+                # Sudachi has only its reading, and JMnedict has an English
+                # name for some famous works (走れメロス as "Run, Melos!") but
+                # not for most.
+                for piece in pieces:
+                    split.append((offset, piece))
+                    # Counted from the title's own offset, which
+                    # repair_boundaries may have computed rather than taken
+                    # from Sudachi.
+                    offset += len(piece.surface())
+                continue
+        split.append((offset, m))
     return split
 
 
