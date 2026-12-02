@@ -36,8 +36,10 @@ def find_phrase_suggestions(records: list[TokenRecord]) -> None:
     covers with the grammar attached after it (token_count, 真に受け +
     てみて).
 
-    A title that app.tokenization's _split_titles split into its words is
-    offered back only this way, if it's a JMDict headword."""
+    A title that tokenizing split into its words is offered back only if
+    it's a JMDict headword, as any other tokens are."""
+    # The split is app.tokenization's _split_titles, which keeps no record of
+    # the title.
     n = len(records)
     for i in range(n):
         if not _can_start_phrase(records[i].part_of_speech):
