@@ -34,7 +34,10 @@ def find_phrase_suggestions(records: list[TokenRecord]) -> None:
     headword spanning several tokens: the headword, its reading, how many
     tokens it covers (phrase_token_count), and how many the suggestion
     covers with the grammar attached after it (token_count, 真に受け +
-    てみて)."""
+    てみて).
+
+    A title that app.tokenization's _split_titles split into its words is
+    offered back only this way, if it's a JMDict headword."""
     n = len(records)
     for i in range(n):
         if not _can_start_phrase(records[i].part_of_speech):

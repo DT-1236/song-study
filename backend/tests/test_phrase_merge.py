@@ -106,3 +106,8 @@ class TestFindPhraseSuggestions:
         assert not _can_start_phrase(["助詞", "*", "*", "*", "*", "*"])
         assert not _can_start_phrase(["補助記号", "*", "*", "*", "*", "*"])
         assert _can_start_phrase(["名詞", "*", "*", "*", "*", "*"])
+
+    def test_does_not_offer_a_split_title_back(self):
+        # 走れメロス is one proper noun in Sudachi's dictionary, split into
+        # 走れ/メロス, and not a JMDict headword.
+        assert _suggestions("走れメロスを読んだ") == {}

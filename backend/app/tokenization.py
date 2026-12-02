@@ -712,14 +712,52 @@ def project_citation_reading(
     return alt_citation_reading
 
 
+# A part of speech that makes a proper noun a sentence: 会いに行こう and
+# 走れメロス are titles, but 東京駅 and 蜘蛛の糸 are only names.
+_SENTENCE_POS = frozenset({"動詞", "助動詞"})
+
+
+def _split_titles(morphemes: list[tuple[int, object]]) -> list[tuple[int, object]]:
+    """Each of `morphemes`, with its character offset, after replacing each
+    proper noun that's a sentence with its words, which are what a learner
+    studies.
+
+    The title isn't offered back as a phrase to merge: JMDict has no entry
+    for one (会いに行こう, 走れメロス), so merging would hide its words for no
+    gloss. app.phrase_merge still offers one that is a JMDict headword."""
+    split: list[tuple[int, object]] = []
+    for offset, m in morphemes:
+        pieces = (
+            list(m.split(sudachi_tokenizer.Tokenizer.SplitMode.B))
+            if tuple(m.part_of_speech()[:2]) == ("名詞", "固有名詞")
+            else []
+        )
+        if not any(piece.part_of_speech()[0] in _SENTENCE_POS for piece in pieces):
+            split.append((offset, m))
+            continue
+        # The title itself is dropped here. To show it in the gloss, it would
+        # have to be stored on the first piece's token: Sudachi has only its
+        # reading, and JMnedict has an English name for some famous works
+        # (走れメロス as "Run, Melos!") but not for most.
+        for piece in pieces:
+            split.append((offset, piece))
+            # Counted from the title's own offset, which repair_boundaries
+            # may have computed rather than taken from Sudachi.
+            offset += len(piece.surface())
+    return split
+
+
 def tokenize_document(text: str) -> list[TokenRecord]:
     tok = _get_tokenizer()
     mode_c = sudachi_tokenizer.Tokenizer.SplitMode.C
 
     records: list[TokenRecord] = []
 
-    morphemes = repair_boundaries(
-        list(tok.tokenize(text, mode_c)), lambda word: list(tok.tokenize(word, mode_c))
+    morphemes = _split_titles(
+        repair_boundaries(
+            list(tok.tokenize(text, mode_c)),
+            lambda word: list(tok.tokenize(word, mode_c)),
+        )
     )
     for position, (char_begin, m) in enumerate(morphemes):
         surface = m.surface()
