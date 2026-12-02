@@ -242,6 +242,10 @@ class TokenRecord:
     # A phrase found starting here (see app.phrase_merge), to offer for
     # review. Not stored on the token.
     phrase_suggestion: dict | None = None
+    # The title Sudachi read the tokens from this one as, if it was split
+    # into its words (see _split_titles): its surface, reading and token
+    # count. Not stored on the token.
+    split_title: dict | None = None
 
 
 def conflict_option_value(
@@ -712,16 +716,55 @@ def project_citation_reading(
     return alt_citation_reading
 
 
+# A part of speech that makes a proper noun a sentence: 会いに行こう and
+# 走れメロス are titles, but 東京駅 and 蜘蛛の糸 are only names.
+_SENTENCE_POS = frozenset({"動詞", "助動詞"})
+
+
+def _split_titles(
+    morphemes: list[tuple[int, object]],
+) -> list[tuple[int, object, dict | None]]:
+    """Each of `morphemes`, with its character offset, after replacing each
+    proper noun that's a sentence with its words, which are what a learner
+    studies. The first word of each carries the title it was split from, so
+    it can be offered for merging back."""
+    split: list[tuple[int, object, dict | None]] = []
+    for offset, m in morphemes:
+        pieces = (
+            list(m.split(sudachi_tokenizer.Tokenizer.SplitMode.B))
+            if tuple(m.part_of_speech()[:2]) == ("名詞", "固有名詞")
+            else []
+        )
+        if not any(piece.part_of_speech()[0] in _SENTENCE_POS for piece in pieces):
+            split.append((offset, m, None))
+            continue
+        title = {
+            "surface": m.surface(),
+            "reading": _mixed(m.surface(), m.reading_form()),
+            "token_count": len(pieces),
+        }
+        for piece in pieces:
+            split.append((offset, piece, title))
+            title = None
+            # Counted from the title's own offset, which repair_boundaries
+            # may have computed rather than taken from Sudachi.
+            offset += len(piece.surface())
+    return split
+
+
 def tokenize_document(text: str) -> list[TokenRecord]:
     tok = _get_tokenizer()
     mode_c = sudachi_tokenizer.Tokenizer.SplitMode.C
 
     records: list[TokenRecord] = []
 
-    morphemes = repair_boundaries(
-        list(tok.tokenize(text, mode_c)), lambda word: list(tok.tokenize(word, mode_c))
+    morphemes = _split_titles(
+        repair_boundaries(
+            list(tok.tokenize(text, mode_c)),
+            lambda word: list(tok.tokenize(word, mode_c)),
+        )
     )
-    for position, (char_begin, m) in enumerate(morphemes):
+    for position, (char_begin, m, split_title) in enumerate(morphemes):
         surface = m.surface()
         reading = m.reading_form()
         pos = tuple(m.part_of_speech())
@@ -798,6 +841,7 @@ def tokenize_document(text: str) -> list[TokenRecord]:
                 needs_review=review_reason is not None,
                 review_reason=review_reason,
                 conflict_options=conflict_options,
+                split_title=split_title,
             )
         )
 

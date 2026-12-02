@@ -916,3 +916,36 @@ class TestTokenizeDocument:
         assert len(records) == 1
         assert records[0].review_reason is None
         assert records[0].conflict_options == []
+
+
+class TestSplitTitles:
+    # Titles of public-domain works (Dazai, Sōseki, Akutagawa) that Sudachi's
+    # dictionary has as single proper nouns.
+
+    def test_a_title_that_is_a_sentence_is_split_into_its_words(self):
+        records = tokenize_document("走れメロスを読んだ")
+        assert [(r.surface, r.dictionary_form) for r in records[:3]] == [
+            ("走れ", "走る"),
+            ("メロス", "メロス"),
+            ("を", "を"),
+        ]
+        assert [(r.char_begin, r.char_end) for r in records[:3]] == [
+            (0, 2),
+            (2, 5),
+            (5, 6),
+        ]
+
+    def test_the_first_word_carries_the_title(self):
+        records = tokenize_document("走れメロスを読んだ")
+        assert records[0].split_title == {
+            "surface": "走れメロス",
+            "reading": "はしれメロス",
+            "token_count": 2,
+        }
+        assert all(r.split_title is None for r in records[1:])
+
+    @pytest.mark.parametrize("name", ["蜘蛛の糸", "東京駅"])
+    def test_a_name_with_no_verb_stays_whole(self, name):
+        [record] = tokenize_document(name)
+        assert record.surface == name
+        assert record.split_title is None

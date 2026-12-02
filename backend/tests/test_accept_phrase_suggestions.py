@@ -59,3 +59,19 @@ def test_raises_for_a_conflict_id_outside_the_document(committed_engine):
             document_id, PhraseAcceptance(conflict_ids=[other_conflict_id])
         )
     assert exc_info.value.status_code == 404
+
+
+def test_accepting_a_split_title_merges_it_back(committed_engine):
+    document_id = create_document(
+        DocumentCreate(title="t", text="走れメロスを読んだ")
+    ).id
+    [conflict_id] = _unselected_phrase_conflict_ids(document_id)
+
+    accept_phrase_suggestions_endpoint(
+        document_id, PhraseAcceptance(conflict_ids=[conflict_id])
+    )
+
+    merged = [t for t in get_document_tokens(document_id) if t.group_kind == "phrase"]
+    assert [t.surface for t in merged] == ["走れ", "メロス"]
+    assert all(t.gloss.lookup_form == "走れメロス" for t in merged)
+    assert merged[0].gloss.reading == "はしれメロス"

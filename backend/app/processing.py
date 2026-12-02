@@ -97,7 +97,8 @@ def write_processed_document(
                 **{
                     f.name: getattr(record, f.name)
                     for f in dataclasses.fields(record)
-                    if f.name not in ("conflict_options", "phrase_suggestion")
+                    if f.name
+                    not in ("conflict_options", "phrase_suggestion", "split_title")
                 },
                 "gloss_lookup_id": gloss_ids[key] if key is not None else None,
             }
