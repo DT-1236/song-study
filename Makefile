@@ -24,7 +24,15 @@ test-frontend: frontend-install
 	cd frontend && npm test
 
 # Reinstalls only when package-lock.json is newer than the last install.
-frontend-install: frontend/node_modules/.package-lock.json
+# Skipped when node_modules is a symlink (a worktree sharing the main
+# checkout's install): a fresh worktree's lockfile always looks newer, and
+# npm ci through the link would empty the main checkout's node_modules.
+frontend-install:
+	@if [ -L frontend/node_modules ]; then \
+		echo "frontend/node_modules is a symlink; using the linked install"; \
+	else \
+		$(MAKE) --no-print-directory frontend/node_modules/.package-lock.json; \
+	fi
 
 frontend/node_modules/.package-lock.json: frontend/package-lock.json
 	cd frontend && npm ci
