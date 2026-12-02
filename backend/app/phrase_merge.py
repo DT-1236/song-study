@@ -1,7 +1,6 @@
 """Suggest combining consecutive tokens into one longer JMDict headword (an
 idiom like この/期/に/及ん/で -> この期に及んで, whose 期 reads ご only in the
-idiom), or back into the title they were split from (会い/に/行こう, see
-app.tokenization's _split_titles).
+idiom).
 
 Only ever suggested for review, never applied: an exact headword match can be
 a coincidence, like 今日/は spelling こんにちは or し/たく spelling したく.
@@ -30,41 +29,17 @@ def _can_start_phrase(part_of_speech) -> bool:
     return part_of_speech[0] in _PHRASE_START_POS
 
 
-def _suggestion(
-    records: list[TokenRecord], i: int, phrase_end: int, lookup_form: str, reading: str
-) -> dict:
-    """The phrase suggestion merging records[i:phrase_end], looked up as
-    `lookup_form` read `reading`, with the grammar attached after it."""
-    end = phrase_end
-    if records[phrase_end - 1].part_of_speech[0] in _PREDICATE_POS:
-        end = attached_end(records, phrase_end)
-    return {
-        "surface": "".join(r.surface for r in records[i:end]),
-        "lookup_form": lookup_form,
-        "reading": reading,
-        "token_count": end - i,
-        "phrase_token_count": phrase_end - i,
-    }
-
-
 def find_phrase_suggestions(records: list[TokenRecord]) -> None:
     """Set phrase_suggestion on each of `records` that starts a JMDict
-    headword spanning several tokens, or a title split into its words: the
-    headword, its reading, how many tokens it covers (phrase_token_count),
-    and how many the suggestion covers with the grammar attached after it
-    (token_count, 真に受け + てみて)."""
+    headword spanning several tokens: the headword, its reading, how many
+    tokens it covers (phrase_token_count), and how many the suggestion
+    covers with the grammar attached after it (token_count, 真に受け +
+    てみて).
+
+    A title that app.tokenization's _split_titles split into its words is
+    offered back only this way, if it's a JMDict headword."""
     n = len(records)
     for i in range(n):
-        title = records[i].split_title
-        if title is not None:
-            records[i].phrase_suggestion = _suggestion(
-                records,
-                i,
-                i + title["token_count"],
-                title["surface"],
-                title["reading"],
-            )
-            continue
         if not _can_start_phrase(records[i].part_of_speech):
             continue
         # A match starting inside a predicate group, or not reaching past
@@ -110,6 +85,13 @@ def find_phrase_suggestions(records: list[TokenRecord]) -> None:
         if reading is None:
             continue
 
-        records[i].phrase_suggestion = _suggestion(
-            records, i, best_end, best_candidate, reading
-        )
+        end = best_end
+        if records[best_end - 1].part_of_speech[0] in _PREDICATE_POS:
+            end = attached_end(records, best_end)
+        records[i].phrase_suggestion = {
+            "surface": "".join(r.surface for r in records[i:end]),
+            "lookup_form": best_candidate,
+            "reading": reading,
+            "token_count": end - i,
+            "phrase_token_count": best_end - i,
+        }

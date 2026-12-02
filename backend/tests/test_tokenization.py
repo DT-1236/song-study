@@ -935,17 +935,7 @@ class TestSplitTitles:
             (5, 6),
         ]
 
-    def test_the_first_word_carries_the_title(self):
-        records = tokenize_document("走れメロスを読んだ")
-        assert records[0].split_title == {
-            "surface": "走れメロス",
-            "reading": "はしれメロス",
-            "token_count": 2,
-        }
-        assert all(r.split_title is None for r in records[1:])
-
     @pytest.mark.parametrize("name", ["蜘蛛の糸", "東京駅"])
     def test_a_name_with_no_verb_stays_whole(self, name):
         [record] = tokenize_document(name)
         assert record.surface == name
-        assert record.split_title is None

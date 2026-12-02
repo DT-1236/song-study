@@ -242,10 +242,6 @@ class TokenRecord:
     # A phrase found starting here (see app.phrase_merge), to offer for
     # review. Not stored on the token.
     phrase_suggestion: dict | None = None
-    # The title Sudachi read the tokens from this one as, if it was split
-    # into its words (see _split_titles): its surface, reading and token
-    # count. Not stored on the token.
-    split_title: dict | None = None
 
 
 def conflict_option_value(
@@ -721,14 +717,15 @@ def project_citation_reading(
 _SENTENCE_POS = frozenset({"動詞", "助動詞"})
 
 
-def _split_titles(
-    morphemes: list[tuple[int, object]],
-) -> list[tuple[int, object, dict | None]]:
+def _split_titles(morphemes: list[tuple[int, object]]) -> list[tuple[int, object]]:
     """Each of `morphemes`, with its character offset, after replacing each
     proper noun that's a sentence with its words, which are what a learner
-    studies. The first word of each carries the title it was split from, so
-    it can be offered for merging back."""
-    split: list[tuple[int, object, dict | None]] = []
+    studies.
+
+    The title isn't offered back as a phrase to merge: JMDict has no entry
+    for one (会いに行こう, 走れメロス), so merging would hide its words for no
+    gloss. app.phrase_merge still offers one that is a JMDict headword."""
+    split: list[tuple[int, object]] = []
     for offset, m in morphemes:
         pieces = (
             list(m.split(sudachi_tokenizer.Tokenizer.SplitMode.B))
@@ -736,16 +733,14 @@ def _split_titles(
             else []
         )
         if not any(piece.part_of_speech()[0] in _SENTENCE_POS for piece in pieces):
-            split.append((offset, m, None))
+            split.append((offset, m))
             continue
-        title = {
-            "surface": m.surface(),
-            "reading": _mixed(m.surface(), m.reading_form()),
-            "token_count": len(pieces),
-        }
+        # The title itself is dropped here. To show it in the gloss, it would
+        # have to be stored on the first piece's token: Sudachi has only its
+        # reading, and JMnedict has an English name for some famous works
+        # (走れメロス as "Run, Melos!") but not for most.
         for piece in pieces:
-            split.append((offset, piece, title))
-            title = None
+            split.append((offset, piece))
             # Counted from the title's own offset, which repair_boundaries
             # may have computed rather than taken from Sudachi.
             offset += len(piece.surface())
@@ -764,7 +759,7 @@ def tokenize_document(text: str) -> list[TokenRecord]:
             lambda word: list(tok.tokenize(word, mode_c)),
         )
     )
-    for position, (char_begin, m, split_title) in enumerate(morphemes):
+    for position, (char_begin, m) in enumerate(morphemes):
         surface = m.surface()
         reading = m.reading_form()
         pos = tuple(m.part_of_speech())
@@ -841,7 +836,6 @@ def tokenize_document(text: str) -> list[TokenRecord]:
                 needs_review=review_reason is not None,
                 review_reason=review_reason,
                 conflict_options=conflict_options,
-                split_title=split_title,
             )
         )
 
