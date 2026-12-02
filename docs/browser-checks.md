@@ -157,10 +157,14 @@ phone does; `center(locator)` is where to put it.
   document tabs live in React state, so every `goto` loses them.
 - **From a git worktree** (a backlog sweep's, say), the harness serves that
   worktree's code but needs the main checkout's untracked setup: symlink in
-  `backend/.venv` and `.env`. Symlink `frontend/node_modules` only if the
-  main checkout's is installed (it can be empty). Otherwise run
-  `make frontend-install` in the worktree, or `make browser-up` will install
-  into the main checkout through the link. `.gitignore`'s `.venv/`
+  `backend/.venv` and `.env`. Symlink `frontend/node_modules` too, once the
+  main checkout's is installed (`ls frontend/node_modules/.bin` there). Make
+  skips `frontend-install` while `node_modules` is a link: a new worktree's
+  `package-lock.json` always looks newer than the last install, and `npm ci`
+  through the link empties the main checkout's `node_modules`, which is how
+  it kept ending up empty. Run `npm ci` by hand only in a worktree with its
+  own `node_modules`. If its lockfile differs from main's, remove the link
+  and run `make frontend-install` there instead. `.gitignore`'s `.venv/`
   doesn't match a symlink, so add `backend/.venv` to
   `$(git rev-parse --git-common-dir)/info/exclude`. Both checkouts default
   to the same ports, and `up` only reuses servers this checkout started, so
