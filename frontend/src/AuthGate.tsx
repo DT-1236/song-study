@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { LOGIN_URL, fetchCurrentUser, type CurrentUser } from './api'
+import { LoadingNote } from './LoadingNote'
 import { useApiResource } from './useApiResource'
 
 const UserContext = createContext<CurrentUser | null>(null)
@@ -20,7 +21,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     error,
   } = useApiResource(fetchCurrentUser, [], 'Could not reach the server.')
 
-  if (loading) return null
+  if (loading) {
+    return (
+      <div className="login-page">
+        <LoadingNote label="Connecting to the server…" />
+      </div>
+    )
+  }
   if (error) return <p className="login-page">{error}</p>
   if (user === null) {
     return (

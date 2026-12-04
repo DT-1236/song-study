@@ -1047,6 +1047,35 @@ label.search-include-videos {
   color: var(--text-muted);
 }
 
+.loading-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 1rem 0;
+  color: var(--text-muted);
+}
+
+.loading-note-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.loading-note-slow {
+  font-size: 0.9em;
+}
+
+.login-page .loading-note {
+  align-items: center;
+  text-align: center;
+  padding: 0 1rem;
+}
+
+/* Rows of the previous page or sort, shown until the next ones arrive. */
+.documents-list table[aria-busy='true'] tbody {
+  opacity: 0.5;
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

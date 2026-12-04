@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchDocuments } from './api'
 import type { SortDir, SortField } from './api'
+import { LoadingNote } from './LoadingNote'
 import { ReadinessMeter } from './ReadinessMeter'
 import { useTabs } from './TabsContext'
 import { useApiResource } from './useApiResource'
@@ -59,7 +60,7 @@ export function DocumentsListPage() {
 
       {error && <p className="form-error">{error}</p>}
 
-      <table>
+      <table aria-busy={loading}>
         <thead>
           <tr>
             <th aria-label="Open in a tab" />
@@ -81,7 +82,14 @@ export function DocumentsListPage() {
           </tr>
         </thead>
         <tbody>
-          {!loading && items.length === 0 && (
+          {loading && data === null && (
+            <tr>
+              <td colSpan={columnCount}>
+                <LoadingNote label="Loading documents…" />
+              </td>
+            </tr>
+          )}
+          {!loading && !error && items.length === 0 && (
             <tr>
               <td colSpan={columnCount} className="empty-state">
                 No documents yet.
@@ -128,17 +136,20 @@ export function DocumentsListPage() {
       <div className="pagination">
         <button
           type="button"
-          disabled={page <= 1}
+          disabled={loading || page <= 1}
           onClick={() => setPage((p) => p - 1)}
         >
           Previous
         </button>
         <span>
-          Page {page} of {totalPages} ({total} total)
+          {/* Until the first page arrives, the total isn't known yet. */}
+          {data === null
+            ? `Page ${page}`
+            : `Page ${page} of ${totalPages} (${total} total)`}
         </span>
         <button
           type="button"
-          disabled={page >= totalPages}
+          disabled={loading || page >= totalPages}
           onClick={() => setPage((p) => p + 1)}
         >
           Next
