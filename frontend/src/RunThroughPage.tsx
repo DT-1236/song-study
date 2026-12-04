@@ -7,6 +7,7 @@ import { useApiResource } from './useApiResource'
 import { useLineEndPolling } from './useLineEndPolling'
 import { YouTubePlayer } from './YouTubePlayer'
 import type { YouTubePlayerHandle } from './YouTubePlayer'
+import { LoadingNote } from './LoadingNote'
 
 // A gap before the next line longer than this is skipped rather than played.
 const SKIPPED_GAP_SECONDS = 0.5
@@ -224,7 +225,7 @@ export function RunThroughPage() {
   return (
     <div className="study-page">
       <h1>Run through the song</h1>
-      {loading && <p>Loading…</p>}
+      {loading && <LoadingNote />}
       {error && <p className="form-error">{error}</p>}
       {!loading && data && (
         <RunThroughPlayer key={documentId} run={data} documentId={documentId} />

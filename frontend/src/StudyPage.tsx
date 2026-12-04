@@ -19,6 +19,7 @@ import { useLineEndPolling } from './useLineEndPolling'
 import { usePersistentState } from './usePersistentState'
 import { YouTubePlayer } from './YouTubePlayer'
 import type { YouTubePlayerHandle } from './YouTubePlayer'
+import { LoadingNote } from './LoadingNote'
 
 // The push-out ladder, by the key that picks each step.
 const PUSH_OUT_KEYS: Record<string, PushOutMonths> = { '1': 1, '2': 3, '3': 6 }
@@ -430,7 +431,7 @@ export function StudyPage() {
   return (
     <div className="study-page">
       <h1>{documentId === null ? 'Study' : 'Study this song'}</h1>
-      {loading && <p>Loading…</p>}
+      {loading && <LoadingNote />}
       {error && <p className="form-error">{error}</p>}
       {!loading && data && (
         <StudySession key={documentId} queue={data} documentId={documentId} />

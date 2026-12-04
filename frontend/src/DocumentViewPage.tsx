@@ -76,6 +76,7 @@ import { ViewSettings } from './ViewSettings'
 import { displayStyle, useViewSettings } from './useViewSettings'
 import { usePlayingLine } from './usePlayingLine'
 import type { YouTubePlayerHandle } from './YouTubePlayer'
+import { LoadingNote } from './LoadingNote'
 
 const REVIEW_REASON_LABELS: Record<string, string> = {
   heteronym: 'Multiple possible readings',
@@ -3130,7 +3131,7 @@ export function DocumentViewPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [timingsChanged])
 
-  if (loading) return <p>Loading…</p>
+  if (loading) return <LoadingNote />
   if (error) return <p className="form-error">{error}</p>
   if (!doc) return null
 
