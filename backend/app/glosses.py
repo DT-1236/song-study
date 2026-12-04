@@ -131,6 +131,10 @@ def _lookup_entries(lookup_form: str, reading_hiragana: str) -> list[dict]:
                     "kanji_forms": [
                         {"text": k.text, "pri": k.pri} for k in e.kanji_forms
                     ],
+                    "kana_forms": [
+                        {"text": k.text, "pri": k.pri, "restr": k.restr}
+                        for k in e.kana_forms
+                    ],
                     "senses": _serialize_senses(e),
                 },
             )

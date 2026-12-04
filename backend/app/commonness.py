@@ -5,11 +5,10 @@ New words enroll most common first (see cards.enrollment_order).
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from app.glosses import get_raw_conn
+from app.glosses import get_raw_conn, gloss_entries, picked_entries
 from app.tokenization import is_kanji
 
 if TYPE_CHECKING:
@@ -42,71 +41,63 @@ def _band(tags: set[str]) -> int:
     return _LESS_COMMON_BAND if tags else UNTAGGED_BAND
 
 
-def jmdict_bands(words: Sequence[HarvestedWord]) -> list[int]:
+def _entry_tags(entry: dict, form: str, reading: str) -> set[str] | None:
+    """The priority tags of the forms a word spelled `form` and read
+    `reading` matches in `entry`, a cached gloss entry, or None if it
+    doesn't match the word as gloss lookup (glosses._lookup_entries) matches
+    them: written or read as `form`, with a kana form that is `reading` and
+    isn't restricted to other spellings."""
+    kana = [
+        k
+        for k in entry["kana_forms"]
+        if k["text"] == reading and (not k["restr"] or form in k["restr"])
+    ]
+    kanji = [k for k in entry["kanji_forms"] if k["text"] == form]
+    if not kana or not (kanji or any(k["text"] == form for k in entry["kana_forms"])):
+        return None
+    return {tag for k in kana + kanji for tag in k["pri"]}
+
+
+def _word_band(word: HarvestedWord, entries: list) -> int:
+    """`word`'s band (see jmdict_bands) by `entries`, its cached gloss's."""
+    # Narrowed first, so a word keyed by an entry tries its alternate
+    # spelling when its own doesn't match that entry.
+    entries = picked_entries(entries, word.key.idseq)
+    # The alternate spelling only when the word's own matches nothing, as
+    # gloss lookup (glosses._lookup) tries them.
+    for form in (word.key.lookup_form, word.alt_lookup_form):
+        if not form:
+            continue
+        matched = [
+            tags
+            for entry in entries
+            if (tags := _entry_tags(entry, form, word.key.reading)) is not None
+        ]
+        if matched:
+            return min(map(_band, matched))
+    return UNTAGGED_BAND
+
+
+def jmdict_bands(conn, words: Sequence[HarvestedWord]) -> list[int]:
     """The frequency band of each of `words`, in the same order: nf01-nf48's
     number, else COMMON_UNRANKED_BAND, a band past nf48, or UNTAGGED_BAND.
-    Lower is more common.
+    Lower is more common. A word's gloss is looked up and cached first if it
+    isn't cached yet.
 
     The tags of both the word's spelling and its reading count, since JMDict
     can tag only one of them (抱きしめる's kana form is nf47, its kanji form
     untagged). With several entries spelled and read alike, the most common
     one counts; with an `idseq`, only that entry does."""
-    rows = [
-        # f: 0 for the word's own spelling, 1 for its alternate.
-        (i, f, form, w.key.reading, w.key.idseq)
-        for i, w in enumerate(words)
-        for f, form in enumerate((w.key.lookup_form, w.alt_lookup_form))
-        if form
-    ]
-    # The entries each spelling matches, by idseq, with their tags. Matched
-    # as gloss lookup (glosses._lookup_entries) matches them: an entry
-    # written or read as the spelling, with a kana form that is the reading
-    # and isn't restricted to other spellings.
-    matched: dict[tuple[int, int], dict[int, set[str]]] = {}
-    for i, f, idseq, tag in get_raw_conn().execute(
-        """
-        WITH w AS (
-            SELECT json_extract(value, '$[0]') AS i,
-                   json_extract(value, '$[1]') AS f,
-                   json_extract(value, '$[2]') AS form,
-                   json_extract(value, '$[3]') AS reading,
-                   json_extract(value, '$[4]') AS idseq
-            FROM json_each(?)
-        ),
-        m AS (
-            SELECT w.i, w.f, kn.idseq, kn.ID AS kana_id, kj.ID AS kanji_id
-            FROM w
-            JOIN Kana kn ON kn.text = w.reading
-             AND (w.idseq IS NULL OR kn.idseq = w.idseq)
-            LEFT JOIN Kanji kj ON kj.idseq = kn.idseq AND kj.text = w.form
-            WHERE (
-                kj.ID IS NOT NULL OR EXISTS (
-                    SELECT 1 FROM Kana k WHERE k.idseq = kn.idseq AND k.text = w.form
-                )
-            ) AND (
-                NOT EXISTS (SELECT 1 FROM KNR r WHERE r.kid = kn.ID)
-                OR EXISTS (SELECT 1 FROM KNR r WHERE r.kid = kn.ID AND r.text = w.form)
-            )
-        )
-        -- A LEFT JOIN, so an untagged entry still counts as matched.
-        SELECT m.i, m.f, m.idseq, p.text FROM m LEFT JOIN KNP p ON p.kid = m.kana_id
-        UNION ALL
-        SELECT m.i, m.f, m.idseq, p.text FROM m JOIN KJP p ON p.kid = m.kanji_id
-        """,
-        (json.dumps(rows),),
-    ):
-        tags = matched.setdefault((i, f), {}).setdefault(idseq, set())
-        if tag:
-            tags.add(tag)
-    return [
-        min(
-            # The alternate spelling only when the word's own matches
-            # nothing, as gloss lookup (glosses._lookup) tries them.
-            map(_band, (matched.get((i, 0)) or matched.get((i, 1)) or {}).values()),
-            default=UNTAGGED_BAND,
-        )
-        for i in range(len(words))
-    ]
+    lookups = gloss_entries(
+        conn,
+        [((w.key.lookup_form, w.key.reading), w.alt_lookup_form) for w in words],
+    )
+    bands = []
+    for w in words:
+        entries, source = lookups[(w.key.lookup_form, w.key.reading)]
+        # Only a found JMDict lookup's entries are JMDict entries.
+        bands.append(_word_band(w, entries) if source == "jmdict" else UNTAGGED_BAND)
+    return bands
 
 
 def rarest_kanji_ranks(forms: Sequence[str]) -> list[int]:

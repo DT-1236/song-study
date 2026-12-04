@@ -572,7 +572,7 @@ def enroll_new_words(
     )
 
 
-def enrollment_order(words: list[HarvestedWord]) -> list[HarvestedWord]:
+def enrollment_order(conn, words: list[HarvestedWord]) -> list[HarvestedWord]:
     """`words` in the order they enroll: grammar terms first, then words by
     how common JMDict says they are, then by how common their rarest kanji
     is, each then by how often the song sings them and where it first does.
@@ -582,7 +582,7 @@ def enrollment_order(words: list[HarvestedWord]) -> list[HarvestedWord]:
     # are, and JMDict's tags for them (ない nf45, ます none) say otherwise.
     vocabulary = [w for w in words if w.key.kind != "grammar"]
     # Lower is more common in both.
-    bands = jmdict_bands(vocabulary)
+    bands = jmdict_bands(conn, vocabulary)
     kanji = rarest_kanji_ranks([w.key.lookup_form for w in vocabulary])
     commonness = {w.key: (b, k) for w, b, k in zip(vocabulary, bands, kanji)}
     return sorted(
@@ -607,7 +607,7 @@ def _enroll_units(
     words = harvest(conn, units, user_id)
     if not words:
         return []
-    words = enrollment_order(words)
+    words = enrollment_order(conn, words)
     return (
         conn.execute(
             text(
