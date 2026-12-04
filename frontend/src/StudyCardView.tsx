@@ -1,13 +1,7 @@
-import type { CardLine, QueuedCard } from './api'
-import { optionText, sliceSegments, wordLabel } from './cardText'
+import type { QueuedCard } from './api'
+import { cutLine, optionText, wordLabel } from './cardText'
 import { renderSegments } from './furigana'
 import { SenseList } from './SenseList'
-
-// The line's text from `begin` to `end`, with its furigana over the kanji
-// runs inside the range.
-function lineSlice(line: CardLine, begin: number, end?: number) {
-  return renderSegments(sliceSegments(line.text, line.furigana, begin, end))
-}
 
 // The card's line, dimmed except its target until the reveal brightens it.
 function LineText({ card, revealed }: { card: QueuedCard; revealed: boolean }) {
@@ -23,25 +17,28 @@ function LineText({ card, revealed }: { card: QueuedCard; revealed: boolean }) {
   // surroundings on a word card.
   const begin = bracketed ? groupBegin : focusBegin
   const end = bracketed ? groupEnd : focusEnd
+  const [before, beforeFocus, focus, afterFocus, after] = cutLine(
+    line.text,
+    line.furigana,
+    [begin, focusBegin, focusEnd, end],
+  ).map((segments) => renderSegments(segments))
   const dim = revealed ? '' : 'study-dim'
 
   return (
     <p className={`study-line ${revealed ? 'revealed' : ''}`}>
       <span className={dim}>
-        {lineSlice(line, 0, begin)}
+        {before}
         {bracketed && '['}
-        {lineSlice(line, begin, focusBegin)}
+        {beforeFocus}
       </span>
-      <mark className="study-focus">
-        {lineSlice(line, focusBegin, focusEnd)}
-      </mark>
+      <mark className="study-focus">{focus}</mark>
       {line.written_as && (
         <span className="study-written-as">（{line.written_as}）</span>
       )}
       <span className={dim}>
-        {lineSlice(line, focusEnd, end)}
+        {afterFocus}
         {bracketed && ']'}
-        {lineSlice(line, end, undefined)}
+        {after}
       </span>
     </p>
   )

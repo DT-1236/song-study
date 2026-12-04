@@ -26,15 +26,3 @@ so it can be picked up without re-deriving the reasoning.
   needed"): the study-list effect stays silent. Say the intent in the
   docstrings of `set_tokens_ignored` (`main.py`) and `_unit_word`.
   Sonnet 5, medium.
-
-## /simplify on backlog sweep 13 (PR #165, with PRs #160 and #161)
-
-- **Cut a card line into its slices once.** `StudyCardView` calls
-  `lineSlice` up to five times per card, and each call to `sliceSegments`
-  in `frontend/src/cardText.ts` decides on its own whether it holds a
-  straddling reading (the slice where the reading's run begins). They agree
-  only because each applies the same rule.
-  One function taking the line and its sorted cut points, returning every
-  slice's segments with each reading placed once, makes "one slice shows
-  each reading" explicit and lets the tests check a whole line at a time.
-  Sonnet 5, medium.
