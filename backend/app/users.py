@@ -39,7 +39,7 @@ def owned_document_id(document_id: int, user_id: CurrentUser) -> int:
     # Its own connection, before the route opens its transaction: a document
     # can't change hands (nothing transfers or deletes one), and the routes
     # that go on to write still re-scope by owner_id under their own lock.
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         owned = document_is_owned(conn, document_id, user_id)
     if not owned:
         raise HTTPException(status_code=404, detail="Document not found.")

@@ -76,7 +76,7 @@ def process_document(document_text: str) -> ProcessedDocument:
     )
     # Autocommit, so no transaction is held open through the dictionary
     # lookups.
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+    with engine().connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         return ProcessedDocument(
             records, groups, gloss_keys, plan_glosses(conn, requests, group_requests)
         )
@@ -140,7 +140,7 @@ def start(document_id: int, *, retry: bool) -> Progress | None:
     already processing it, or — unless `retry` — its last job failed, and
     say which; None if there's no such document."""
     params = {"id": document_id, "lease": LEASE, "retry": retry}
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+    with engine().connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         while True:
             # Read before claiming, so a poll during a job costs one
             # statement and writes nothing.
@@ -208,13 +208,13 @@ def _run(document_id: int, claimed_at: datetime, document_text: str) -> None:
     claim either way, recording that the job failed if it did."""
     try:
         processed = process_document(document_text)
-        with engine.begin() as conn:
+        with engine().begin() as conn:
             # Changing the text drops the claim (by the trigger from
             # migration 0034), so one that still holds is for this text.
             if _release(conn, document_id, claimed_at, failed=False):
                 write_processed_document(conn, document_id, processed)
     except Exception:
-        with engine.begin() as conn:
+        with engine().begin() as conn:
             _release(conn, document_id, claimed_at, failed=True)
         raise
 

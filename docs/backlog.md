@@ -61,14 +61,6 @@ so it can be picked up without re-deriving the reasoning.
   slice's segments with each reading placed once, makes "one slice shows
   each reading" explicit and lets the tests check a whole line at a time.
   Sonnet 5, medium.
-- **Build the app's engine from a settable URL instead of at import.**
-  `app/db.py` calls `create_engine(os.environ["DATABASE_URL"])` on import,
-  so `tests/support.py` overwrites `DATABASE_URL` and hands the app's real
-  URL to pytest-xdist workers in `SONG_STUDY_APP_DATABASE_URL`. A lazily
-  built engine (or one tests can point elsewhere) lets every process see the
-  real URL and drops the handoff and its fallback. Every importer of
-  `engine` changes. Opus 5, medium: it moves the guard that keeps tests off
-  the app database.
 - **Copy each worker's test database from a migrated template.** Under
   `-n 4`, every worker replays all the migrations into its own database.
   Migrating `song_study_test` once (from the controller's

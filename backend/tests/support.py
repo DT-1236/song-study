@@ -1,11 +1,12 @@
 """Test database setup and shared helpers.
 
 Database tests run against a dedicated test database named by
-TEST_DATABASE_URL (see .env.example). Importing this module overrides
-DATABASE_URL with it before anything imports app.db, so no test can reach
-the app's own database — import it (conftest.py does) before anything that
-imports app.db. Under pytest-xdist, each worker gets a database of its own
-named after TEST_DATABASE_URL's (`song_study_gw0_test` for worker gw0).
+TEST_DATABASE_URL (see .env.example). Importing this module points the app's
+engine at it, and the engine can't be pointed anywhere else afterwards, so no
+test can reach the app's own database — import it (conftest.py does) before
+anything uses app.db's engine. Under pytest-xdist, each worker gets a
+database of its own named after TEST_DATABASE_URL's (`song_study_gw0_test`
+for worker gw0).
 
 The routes it re-exports are called over HTTP through a TestClient, so a test
 exercises the routing and the dependencies that a direct call to the route
@@ -35,7 +36,10 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import make_url
 
+from app import db, main
+from app.cards import CardKey
 from app.env import load_env
+from app.users import current_user_id
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -85,28 +89,16 @@ def _test_database_url(url: str | None, app_url: str | None, worker: str | None)
 # in a single process.
 XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
 
-# xdist's workers inherit the environment of the process that started them,
-# where DATABASE_URL has already been overridden below, so that process keeps
-# the app's own for the workers' check. A worker without it compares against
-# the inherited test database instead, which refuses that one too.
-if XDIST_WORKER is None:
-    _app_url = os.environ.get("DATABASE_URL")
-    os.environ["SONG_STUDY_APP_DATABASE_URL"] = _app_url or ""
-else:
-    _app_url = os.environ.get(
-        "SONG_STUDY_APP_DATABASE_URL", os.environ.get("DATABASE_URL")
+# Before any test runs, and refused if something has already built the
+# engine: DATABASE_URL is still the app's own here, as in every process.
+db.use_database(
+    _test_database_url(
+        os.environ.get("TEST_DATABASE_URL"),
+        os.environ.get("DATABASE_URL"),
+        XDIST_WORKER,
     )
-
-# app.db builds its engine from DATABASE_URL at import time, and load_env
-# never overrides a variable that's already set.
-os.environ["DATABASE_URL"] = _test_database_url(
-    os.environ.get("TEST_DATABASE_URL"), _app_url, XDIST_WORKER
 )
-
-from app import main
-from app.cards import CardKey
-from app.db import engine
-from app.users import current_user_id
+engine = db.engine()
 
 # The user tests act as, inserted by recreate_test_database and again by the
 # `committed_engine` cleanup. Its id is far from any the tests' own inserts

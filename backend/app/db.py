@@ -1,13 +1,41 @@
 import json
 import os
+import threading
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 
 from app.env import load_env
 
 load_env()
 
-engine = create_engine(os.environ["DATABASE_URL"])
+_url: str | None = None
+_engine: Engine | None = None
+# Requests and processing jobs run on threads of their own, and two of them
+# building an engine at once would leave one pool unused.
+_engine_lock = threading.Lock()
+
+
+def use_database(url: str) -> None:
+    """Point engine() at `url` instead of DATABASE_URL. Refused once the
+    engine is built, since something may already have used the database it
+    was built for."""
+    global _url
+    with _engine_lock:
+        if _engine is not None:
+            raise RuntimeError(
+                f"The engine is already built, for {_engine.url.database!r}."
+            )
+        _url = url
+
+
+def engine() -> Engine:
+    """The app's engine: for the URL use_database set, or else DATABASE_URL.
+    Built on first use, so importing the app connects nowhere."""
+    global _engine
+    with _engine_lock:
+        if _engine is None:
+            _engine = create_engine(_url or os.environ["DATABASE_URL"])
+        return _engine
 
 
 def json_param(value) -> str | None:

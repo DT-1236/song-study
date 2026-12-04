@@ -9,7 +9,6 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from app.db import engine
 from app.glosses import with_picked_words
 from app.main import (
     CardReadingCorrection,
@@ -34,6 +33,7 @@ from tests.support import (
     correct_token_reading,
     create_tokenized_document,
     document_tokens,
+    engine,
     get_document_tokens,
     get_document_words,
     get_piece_words,
