@@ -47,6 +47,10 @@ def json_param(value) -> str | None:
 DOCUMENT_COLUMNS = (
     "id, title, text, youtube_video_id, lrclib_uri, lrclib_replaces_text, lrclib_checked_at, "
     "lrclib_failed_at, lrclib_failure, "
+    # Ages are measured by the database's clock, which also set the
+    # timestamps, so a skew between it and the app's clock can't show.
+    "now() - lrclib_checked_at AS lrclib_checked_age, "
+    "now() - lrclib_failed_at AS lrclib_failed_age, "
     # Timings and edits only apply to the text they were made for.
     "CASE WHEN lrclib_lines_text = text THEN lrclib_lines END AS lrclib_lines, "
     "CASE WHEN edited_lines_text = text THEN edited_lines END AS edited_lines, created_at"

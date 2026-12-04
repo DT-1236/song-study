@@ -5,7 +5,7 @@ import os
 import re
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from typing import Literal, NamedTuple
@@ -307,8 +307,8 @@ class Document(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _count_refresh_wait(cls, data):
-        if isinstance(data, dict) and "lrclib_checked_at" in data:
-            wait = _time_left(data["lrclib_checked_at"], LRCLIB_REFRESH_COOLDOWN)
+        if isinstance(data, dict) and "lrclib_checked_age" in data:
+            wait = _time_left(data["lrclib_checked_age"], LRCLIB_REFRESH_COOLDOWN)
             data = {**data, "lrclib_refresh_wait_seconds": wait.total_seconds()}
         return data
 
@@ -391,12 +391,12 @@ LRCLIB_RECHECK_AFTER = timedelta(hours=24)
 LRCLIB_RETRY_FAILED_AFTER = timedelta(minutes=10)
 
 
-def _time_left(checked_at: datetime | None, wait: timedelta) -> timedelta:
-    """How much longer until `wait` has passed since `checked_at`; zero if it
-    has, or if there was no check."""
-    if checked_at is None:
+def _time_left(age: timedelta | None, wait: timedelta) -> timedelta:
+    """How much longer until `wait` has passed, for a check that is `age`
+    old; zero if it has, or if there was no check."""
+    if age is None:
         return timedelta(0)
-    return max(checked_at + wait - datetime.now(UTC), timedelta(0))
+    return max(wait - age, timedelta(0))
 
 
 @api.get("/documents/{document_id}", response_model=Document)
@@ -414,9 +414,9 @@ def get_document(document_id: OwnedDocument, user_id: CurrentUser) -> Document:
     document = Document(**row._mapping)
     if document.lrclib_uri is None:
         return document
-    if _time_left(row.lrclib_checked_at, LRCLIB_RECHECK_AFTER) > timedelta(0):
+    if _time_left(row.lrclib_checked_age, LRCLIB_RECHECK_AFTER) > timedelta(0):
         return document
-    if _time_left(row.lrclib_failed_at, LRCLIB_RETRY_FAILED_AFTER) > timedelta(0):
+    if _time_left(row.lrclib_failed_age, LRCLIB_RETRY_FAILED_AFTER) > timedelta(0):
         return document.model_copy(update={"lrclib_sync_error": row.lrclib_failure})
 
     try:
@@ -445,7 +445,7 @@ def refresh_lrclib(document_id: OwnedDocument, user_id: CurrentUser) -> Document
         raise HTTPException(
             status_code=409, detail="This document isn't linked to LRCLIB."
         )
-    wait = _time_left(row.lrclib_checked_at, LRCLIB_REFRESH_COOLDOWN)
+    wait = _time_left(row.lrclib_checked_age, LRCLIB_REFRESH_COOLDOWN)
     if wait > timedelta(0):
         raise LrclibRefreshTooSoon(wait.total_seconds())
 
