@@ -131,10 +131,18 @@ def _lookup_entries(lookup_form: str, reading_hiragana: str) -> list[dict]:
                     "kanji_forms": [
                         {"text": k.text, "pri": k.pri} for k in e.kanji_forms
                     ],
-                    "kana_forms": [
-                        {"text": k.text, "pri": k.pri, "restr": k.restr}
-                        for k in e.kana_forms
-                    ],
+                    # The priority tags of the forms the word matches: its
+                    # reading's, and its spelling's when that's a kanji
+                    # form. JMDict can tag only one of them (抱きしめる's
+                    # kana form is nf47, its kanji form untagged).
+                    "matched_pri": sorted(
+                        {
+                            tag
+                            for k in matching_kana
+                            + [k for k in e.kanji_forms if k.text == lookup_form]
+                            for tag in k.pri
+                        }
+                    ),
                     "senses": _serialize_senses(e),
                 },
             )
@@ -624,16 +632,30 @@ class GlossPlan:
         }
 
 
-def _cached_rows(conn, keys, *, with_entries: bool = False) -> dict:
+# A JMDict gloss's entries with only their idseq and matched_pri, and no
+# entries for another gloss: what a caller reading only the tags needs of
+# the entries, without the senses that make up most of them.
+_ENTRY_TAGS_SQL = """
+    CASE WHEN source = 'jmdict' THEN (
+        SELECT jsonb_agg(
+            jsonb_build_object('idseq', e -> 'idseq', 'matched_pri', e -> 'matched_pri')
+        )
+        FROM jsonb_array_elements(entries) AS e
+    ) END AS entries
+"""
+
+
+def _cached_rows(conn, keys, *, entries_sql: str | None = None) -> dict:
     """The cached gloss_lookups rows for these keys, by key, with their id
-    and source. Entries are only fetched when asked for — they're the bulk
-    of each row."""
+    and source, and their entries as `entries_sql` selects them if given.
+    Entries are only fetched when asked for — they're the bulk of each
+    row."""
     if not keys:
         return {}
     forms, readings = zip(*keys)
     columns = "id, lookup_form, reading, source"
-    if with_entries:
-        columns += ", entries"
+    if entries_sql:
+        columns += ", " + entries_sql
     rows = conn.execute(
         text(
             f"""
@@ -1313,26 +1335,33 @@ def store_glosses(conn, plan: GlossPlan) -> dict[GlossKey, int]:
     return ids
 
 
-def _cached_entries(conn, keys) -> dict[GlossKey, tuple[object, str]]:
-    """The (entries, source) of each of `keys` that is cached."""
-    rows = _cached_rows(conn, keys, with_entries=True)
+def _cached_entries(
+    conn, keys, *, only_tags: bool = False
+) -> dict[GlossKey, tuple[object, str]]:
+    """The (entries, source) of each of `keys` that is cached, as
+    gloss_entries reads them."""
+    rows = _cached_rows(
+        conn, keys, entries_sql=_ENTRY_TAGS_SQL if only_tags else "entries"
+    )
     return {key: (row.entries, row.source) for key, row in rows.items()}
 
 
 def gloss_entries(
-    conn, requests: Iterable[tuple[GlossKey, str | None]]
+    conn, requests: Iterable[tuple[GlossKey, str | None]], *, only_tags: bool = False
 ) -> dict[GlossKey, tuple[object, str]]:
     """The (entries, source) of each requested key's gloss, each key paired
     with an alternate spelling as plan_glosses takes it. A key that isn't
-    cached is looked up and cached first."""
+    cached is looked up and cached first. With `only_tags`, a JMDict gloss's
+    entries carry only their idseq and matched_pri, and another gloss's are
+    None."""
     requests = list(requests)
-    found = _cached_entries(conn, {key for key, _ in requests})
+    found = _cached_entries(conn, {key for key, _ in requests}, only_tags=only_tags)
     missing = [(key, alt) for key, alt in requests if key not in found]
     if missing:
         store_glosses(conn, plan_glosses(conn, missing))
         # Read back rather than taken from the plan, which leaves out a key
         # another transaction cached in the meantime.
-        found |= _cached_entries(conn, {key for key, _ in missing})
+        found |= _cached_entries(conn, {key for key, _ in missing}, only_tags=only_tags)
     return found
 
 

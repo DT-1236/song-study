@@ -41,43 +41,6 @@ def _band(tags: set[str]) -> int:
     return _LESS_COMMON_BAND if tags else UNTAGGED_BAND
 
 
-def _entry_tags(entry: dict, form: str, reading: str) -> set[str] | None:
-    """The priority tags of the forms a word spelled `form` and read
-    `reading` matches in `entry`, a cached gloss entry, or None if it
-    doesn't match the word as gloss lookup (glosses._lookup_entries) matches
-    them: written or read as `form`, with a kana form that is `reading` and
-    isn't restricted to other spellings."""
-    kana = [
-        k
-        for k in entry["kana_forms"]
-        if k["text"] == reading and (not k["restr"] or form in k["restr"])
-    ]
-    kanji = [k for k in entry["kanji_forms"] if k["text"] == form]
-    if not kana or not (kanji or any(k["text"] == form for k in entry["kana_forms"])):
-        return None
-    return {tag for k in kana + kanji for tag in k["pri"]}
-
-
-def _word_band(word: HarvestedWord, entries: list) -> int:
-    """`word`'s band (see jmdict_bands) by `entries`, its cached gloss's."""
-    # Narrowed first, so a word keyed by an entry tries its alternate
-    # spelling when its own doesn't match that entry.
-    entries = picked_entries(entries, word.key.idseq)
-    # The alternate spelling only when the word's own matches nothing, as
-    # gloss lookup (glosses._lookup) tries them.
-    for form in (word.key.lookup_form, word.alt_lookup_form):
-        if not form:
-            continue
-        matched = [
-            tags
-            for entry in entries
-            if (tags := _entry_tags(entry, form, word.key.reading)) is not None
-        ]
-        if matched:
-            return min(map(_band, matched))
-    return UNTAGGED_BAND
-
-
 def jmdict_bands(conn, words: Sequence[HarvestedWord]) -> list[int]:
     """The frequency band of each of `words`, in the same order: nf01-nf48's
     number, else COMMON_UNRANKED_BAND, a band past nf48, or UNTAGGED_BAND.
@@ -91,12 +54,18 @@ def jmdict_bands(conn, words: Sequence[HarvestedWord]) -> list[int]:
     lookups = gloss_entries(
         conn,
         [((w.key.lookup_form, w.key.reading), w.alt_lookup_form) for w in words],
+        only_tags=True,
     )
     bands = []
     for w in words:
         entries, source = lookups[(w.key.lookup_form, w.key.reading)]
-        # Only a found JMDict lookup's entries are JMDict entries.
-        bands.append(_word_band(w, entries) if source == "jmdict" else UNTAGGED_BAND)
+        # Only a found JMDict lookup's entries are JMDict entries. Each
+        # carries the tags of the forms its lookup matched, under whichever
+        # spelling, the word's own or its alternate, that lookup found.
+        matched = picked_entries(entries, w.key.idseq) if source == "jmdict" else []
+        bands.append(
+            min((_band(set(e["matched_pri"])) for e in matched), default=UNTAGGED_BAND)
+        )
     return bands
 
 

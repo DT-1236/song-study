@@ -19,6 +19,7 @@ from app.glosses import (
     alternate_reading_options,
     citation_key,
     get_or_create_gloss_lookup,
+    gloss_entries,
     gloss_key,
     gloss_piece,
     is_probably_english,
@@ -272,6 +273,25 @@ class TestGetOrCreateGlossLookup:
         first = get_or_create_gloss_lookup(db_conn, "花火", "はなび")
         second = get_or_create_gloss_lookup(db_conn, "花火", "はなび")
         assert first == second
+
+    def test_keeps_the_tags_of_the_forms_an_entry_matched_by(self, db_conn):
+        # 抱きしめる's kanji form is untagged; だきしめる is news2 and nf47.
+        key = ("抱きしめる", "だきしめる")
+        [(entries, source)] = gloss_entries(db_conn, [(key, None)]).values()
+        assert source == "jmdict"
+        assert [e["matched_pri"] for e in entries] == [["news2", "nf47"]]
+
+    def test_reads_only_the_tags_when_asked(self, db_conn):
+        word, compound = (
+            ("抱きしめる", "だきしめる"),
+            ("勝利の女神", "しょうりのめがみ"),
+        )
+        found = gloss_entries(db_conn, [(word, None), (compound, None)], only_tags=True)
+        assert found[word] == (
+            [{"idseq": 1516320, "matched_pri": ["news2", "nf47"]}],
+            "jmdict",
+        )
+        assert found[compound] == (None, "composite")
 
     def test_composite_fallback_for_an_over_merged_compound(self, db_conn):
         # 勝利の女神 has no JMDict headword of its own, but decomposes via

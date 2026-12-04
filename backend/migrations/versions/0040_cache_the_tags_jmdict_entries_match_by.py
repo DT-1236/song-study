@@ -1,9 +1,9 @@
-"""cache JMDict entries with their kana forms
+"""cache the tags JMDict entries match by
 
-A JMDict gloss's entries now keep their kana forms, with their priority tags
-and the spellings each is restricted to, so a word's frequency band comes
-from its cached gloss. Every JMDict gloss cached without them is dropped and
-its tokens unlinked, to be glossed again on the next load.
+A JMDict gloss's entries now keep the priority tags of the forms the lookup
+matched them by, so a word's frequency band comes from its cached gloss.
+Every JMDict gloss cached without them is dropped and its tokens unlinked,
+to be glossed again on the next load.
 
 Revision ID: 0040
 Revises: 0039
@@ -24,9 +24,9 @@ depends_on: str | Sequence[str] | None = None
 
 # A JMDict gloss has at least one entry (an empty one is 'jmdict_miss' since
 # 0021), and its entries all have the same shape, so the first one tells.
-_WITHOUT_KANA_FORMS = """
+_WITHOUT_MATCHED_PRI = """
     SELECT id FROM gloss_lookups
-    WHERE source = 'jmdict' AND NOT (entries -> 0) ? 'kana_forms'
+    WHERE source = 'jmdict' AND NOT (entries -> 0) ? 'matched_pri'
 """
 
 
@@ -36,13 +36,15 @@ def upgrade() -> None:
     conn.execute(
         text(
             "UPDATE tokens SET gloss_lookup_id = NULL "
-            f"WHERE gloss_lookup_id IN ({_WITHOUT_KANA_FORMS})"
+            f"WHERE gloss_lookup_id IN ({_WITHOUT_MATCHED_PRI})"
         )
     )
-    conn.execute(text(f"DELETE FROM gloss_lookups WHERE id IN ({_WITHOUT_KANA_FORMS})"))
+    conn.execute(
+        text(f"DELETE FROM gloss_lookups WHERE id IN ({_WITHOUT_MATCHED_PRI})")
+    )
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # Nothing to restore: the rows were only a cache, and the old code reads
-    # the new shape, ignoring the kana forms.
+    # the new shape, ignoring the tags.
