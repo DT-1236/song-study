@@ -1,6 +1,7 @@
 import {
   check,
   DESKTOP,
+  openMoreOptions,
   PHONE,
   tapOrClick,
   token,
@@ -21,7 +22,7 @@ await check('ignore-any-gloss', async (h) => {
         (await popup.locator('.gloss-senses li').count()) > 0,
         `[${device.name}] the word has a gloss`,
       )
-      await tapOrClick(page, popup.locator('.more-options > summary'))
+      await openMoreOptions(page, popup)
       const button = popup.locator('.ignore-gloss button')
       await button.waitFor()
       h.expect(

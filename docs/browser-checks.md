@@ -94,7 +94,8 @@ absolute path.
 | `h.timeLines(id, { start, step })`               | Times every non-blank line of a document, `step` seconds each from `start`; returns the lines.                                                                                                                                                                                                       |
 
 And from `harness.mjs`, each taking a page: `isShown`, `settle` (waits for
-CSS transitions to finish), `tapOrClick` (`tap()` throws without touch), `sidewaysOverflow`, `smallTapTargets` (under
+CSS transitions to finish), `tapOrClick` (`tap()` throws without touch), `openMoreOptions(page, scope)`
+(opens the "More options" disclosure inside `scope`), `sidewaysOverflow`, `smallTapTargets` (under
 44×44), `smallInputFonts` (under 16px), `tokenized` (waits for the processed
 tokens), `token(page, surface, nth)`,
 `playerReady`, `videoFrame`, `videoTime` and `rotate`. For touch gestures `tap()` can't

@@ -9,6 +9,7 @@ import {
   isShown,
   NARROW,
   openGlossSurface,
+  openMoreOptions,
   PHONE,
   playerReady,
   settle,
@@ -190,7 +191,7 @@ await check('mobile-gloss-sheet', async (h) => {
   const koto = await token(page, '事')
   await koto.tap()
   await page.locator('.gloss-popup .gloss-show-more').tap()
-  await page.locator('.gloss-popup .more-options > summary').tap()
+  await openMoreOptions(page, page.locator('.gloss-popup'))
   h.expect(
     (await openGlossSurface(page)) === '事',
     'taps on Show more and More options leave it open',
@@ -216,7 +217,7 @@ await check('mobile-gloss-sheet', async (h) => {
   await (await token(page, '犍陀')).tap()
   const fix = page.locator('.gloss-popup .reading-correction input')
   if (!(await fix.isVisible()))
-    await page.locator('.gloss-popup .more-options > summary').tap()
+    await openMoreOptions(page, page.locator('.gloss-popup'))
   await fix.scrollIntoViewIfNeeded()
   await fix.tap()
   h.expect(

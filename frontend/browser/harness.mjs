@@ -548,6 +548,12 @@ export function tapOrClick(page, locator) {
   return page.device.options.hasTouch ? locator.tap() : locator.click()
 }
 
+// Opens the "More options" disclosure inside `scope` (a locator), tapping or
+// clicking its summary as the device allows.
+export function openMoreOptions(page, scope) {
+  return tapOrClick(page, scope.locator('.more-options > summary'))
+}
+
 // A finger on a touch page's screen, for gestures `tap()` can't make: a hold
 // (`hold`, or `down`, wait, `up`) or a swipe (`swipe`, or `down`, `move`s,
 // `up`).

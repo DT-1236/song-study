@@ -25,12 +25,6 @@ so it can be picked up without re-deriving the reasoning.
   needed"): the study-list effect stays silent. Say the intent in the
   docstrings of `set_tokens_ignored` (`main.py`) and `_unit_word`.
   Sonnet 5, medium.
-- **Add a harness helper that opens "More options".** The selector
-  `.more-options > summary` is typed by hand in
-  `frontend/browser/checks/ignore-any-gloss.mjs`, `mobile-gloss-sheet.mjs`
-  and `mobile-select.mjs`. An `openMoreOptions(page, scope)` in
-  `frontend/browser/harness.mjs`, listed in `docs/browser-checks.md`,
-  removes the copies. Haiku 4.5, low.
 
 ## /simplify on PR #166 (enrolling common words first)
 
