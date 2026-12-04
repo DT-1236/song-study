@@ -15,23 +15,16 @@ so it can be picked up without re-deriving the reasoning.
   resplit's `_is_dictionary_word`, though no such title is known yet.
   Costs: `repair_boundaries`' loop and the shape of its rules change.
   Opus 5, medium: a wrong boundary or offset is silent in every document.
-- **Name the ignore option for what it does on a glossed word.** The option
-  is now offered for every gloss, but it still says "Ignore — no gloss
-  needed" and "Ignored: no gloss expected." (`IgnoreGlossButton` in
-  `frontend/src/DocumentViewPage.tsx`). On a word with a gloss, its effect
-  is to keep the word out of the study list (`cards.py`'s `_own_word` and
-  `_unit_word`). Ask the user for the wording first. Then change the button,
-  the note, and the docstrings of `set_tokens_ignored` (`main.py`) and
-  `_unit_word`. Sonnet 5, low: text only, once the wording is decided.
-- **Offer the ignore option only where it changes the study list.**
-  `tokenDecisions` offers it for every token with a gloss, including
-  particles, auxiliaries and the members of a predicate group after its
-  head. Cards skip those before they read `gloss_ignored`
-  (`is_grammar_word` in `_own_word`, and `_attached_grammar`), so the
-  option does nothing there. Send a flag with each token for whether it
-  can be studied on its own, as the backend decides it, and offer the
-  option only where it is set. Sonnet 5, medium: the flag must match the
-  rules in `cards.py`.
+- **Hide the gloss of an ignored word.** The ignore option is for a gloss
+  that shouldn't be there, such as an ululation glossed as a word with
+  meaning. Ignoring a word with a gloss keeps it out of the study list
+  (`cards.py`'s `_own_word` and `_unit_word`), but the document still
+  shows the gloss. Hide it wherever the document shows a gloss while
+  `gloss_ignored` is set, and show it again on "Stop ignoring"; keep the
+  gloss itself stored. Keep the button and note text ("Ignore — no gloss
+  needed"): the study-list effect stays silent. Say the intent in the
+  docstrings of `set_tokens_ignored` (`main.py`) and `_unit_word`.
+  Sonnet 5, medium.
 - **Add a harness helper that opens "More options".** The selector
   `.more-options > summary` is typed by hand in
   `frontend/browser/checks/ignore-any-gloss.mjs`, `mobile-gloss-sheet.mjs`
