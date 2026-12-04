@@ -37,14 +37,23 @@ const rect = (page, selector) =>
     return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
   })
 // A point on screen over the lyrics box itself, between the top bar and the
-// sheet (or the player bar), at least CLEAR px from anything else: a touch
-// lands on something clickable up to about 8px away, as on a phone. The
-// lowest found, so a swipe from it has room.
+// sheet (or the player bar), at least CLEAR px from anything else in every
+// direction, diagonals included: a touch lands on something clickable up to
+// about 8px away, as on a phone. The lowest found, so a swipe from it has
+// room.
 const blankPoint = (page) =>
   page.evaluate(() => {
     const CLEAR = 12
     const box = document.querySelector('.lyrics-box')
     const isBox = (x, y) => document.elementFromPoint(x, y) === box
+    // The whole square CLEAR px around (x, y), every 4px: a token's corner
+    // can sit within reach diagonally while the four sides are clear.
+    const isClear = (x, y) => {
+      for (let dy = -CLEAR; dy <= CLEAR; dy += 4)
+        for (let dx = -CLEAR; dx <= CLEAR; dx += 4)
+          if (!isBox(x + dx, y + dy)) return false
+      return true
+    }
     const r = box.getBoundingClientRect()
     const low = Math.min(
       innerHeight,
@@ -58,14 +67,7 @@ const blankPoint = (page) =>
       .getBoundingClientRect().bottom
     for (let y = Math.min(r.bottom, low) - CLEAR; y > high + CLEAR; y -= 2)
       for (let x = r.right - CLEAR; x > r.left + CLEAR; x -= 2)
-        if (
-          isBox(x, y) &&
-          isBox(x - CLEAR, y) &&
-          isBox(x + CLEAR, y) &&
-          isBox(x, y - CLEAR) &&
-          isBox(x, y + CLEAR)
-        )
-          return { x, y }
+        if (isClear(x, y)) return { x, y }
     return null
   })
 const scrollTop = (page) => page.$eval('.content', (el) => el.scrollTop)
@@ -300,7 +302,12 @@ await check('mobile-gloss-sheet', async (h) => {
       .querySelector('.player-controls')
       .getBoundingClientRect().top
     const tokens = [...document.querySelectorAll('.lyrics-box .token')]
-    const glossed = tokens.filter((el) => el.classList.contains('has-gloss'))
+    // One that doesn't wrap: a wrapped token's box spans two lines, and its
+    // center is blank space between them.
+    const glossed = tokens.filter(
+      (el) =>
+        el.classList.contains('has-gloss') && el.getClientRects().length === 1,
+    )
     const el = glossed[Math.floor(glossed.length / 2)]
     const target = (innerHeight * 0.6 + barTop - 8) / 2
     const r = el.getBoundingClientRect()
