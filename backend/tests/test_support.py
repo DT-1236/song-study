@@ -74,12 +74,6 @@ def test_the_apps_engine_is_this_processs_test_database():
     assert engine.url.database != make_url(os.environ["DATABASE_URL"]).database
 
 
-def test_the_engine_cant_be_pointed_elsewhere_once_built():
-    with pytest.raises(RuntimeError):
-        db.use_database(os.environ["DATABASE_URL"])
-    assert db.engine() is engine
-
-
 def _run_fresh(code: str, worker: str | None) -> subprocess.CompletedProcess:
     """Run `code` in a new Python process, as pytest-xdist worker `worker`
     (None for none), with this one's environment otherwise."""

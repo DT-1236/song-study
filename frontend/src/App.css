@@ -1055,12 +1055,6 @@ label.search-include-videos {
   color: var(--text-muted);
 }
 
-.loading-note-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .loading-note-slow {
   font-size: 0.9em;
 }

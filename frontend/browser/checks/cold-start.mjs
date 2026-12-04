@@ -8,9 +8,10 @@ await check('cold-start', async (h) => {
     const page = await h.open('/documents', device)
 
     // Holds the login check and the list back until each is looked at.
-    let releaseUser, releaseList
-    const userReleased = new Promise((resolve) => (releaseUser = resolve))
-    const listReleased = new Promise((resolve) => (releaseList = resolve))
+    const { promise: userReleased, resolve: releaseUser } =
+      Promise.withResolvers()
+    const { promise: listReleased, resolve: releaseList } =
+      Promise.withResolvers()
     await h.stub(page, /\/api\/auth\/me$/, () => userReleased)
     await h.stub(page, /\/api\/documents\?/, () => listReleased)
 

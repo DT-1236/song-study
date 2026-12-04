@@ -32,7 +32,9 @@ export function cutLine(
   readings: { begin: number; end: number; reading: string }[],
   cuts: number[],
 ): FuriganaSegment[][] {
-  const bounds = [0, ...cuts, Array.from(text).length]
+  const chars = Array.from(text)
+  const slice = (from: number, to: number) => chars.slice(from, to).join('')
+  const bounds = [0, ...cuts, chars.length]
   return bounds.slice(0, -1).map((begin, i) => {
     const stop = bounds[i + 1]
     const segments: FuriganaSegment[] = []
@@ -41,14 +43,14 @@ export function cutLine(
       const from = Math.max(r.begin, begin)
       const to = Math.min(r.end, stop)
       if (from >= to) continue
-      segments.push({ text: codePointSlice(text, at, from), reading: null })
+      segments.push({ text: slice(at, from), reading: null })
       segments.push({
-        text: codePointSlice(text, from, to),
+        text: slice(from, to),
         reading: from === r.begin ? r.reading : null,
       })
       at = to
     }
-    segments.push({ text: codePointSlice(text, at, stop), reading: null })
+    segments.push({ text: slice(at, stop), reading: null })
     return segments
   })
 }

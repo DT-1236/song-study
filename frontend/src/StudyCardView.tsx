@@ -21,7 +21,7 @@ function LineText({ card, revealed }: { card: QueuedCard; revealed: boolean }) {
     line.text,
     line.furigana,
     [begin, focusBegin, focusEnd, end],
-  ).map((segments) => renderSegments(segments))
+  ).map(renderSegments)
   const dim = revealed ? '' : 'study-dim'
 
   return (
