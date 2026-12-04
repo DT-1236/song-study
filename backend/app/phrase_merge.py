@@ -38,7 +38,7 @@ def find_phrase_suggestions(records: list[TokenRecord]) -> None:
 
     A title that tokenizing split into its words is offered back only if
     it's a JMDict headword, as any other tokens are."""
-    # The split is app.tokenization's _split_titles, which keeps no record of
+    # The split is app.resplit's _sentence_title, which keeps no record of
     # the title.
     n = len(records)
     for i in range(n):

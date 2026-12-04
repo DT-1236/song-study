@@ -939,3 +939,40 @@ class TestSplitTitles:
     def test_a_name_with_no_verb_stays_whole(self, name):
         [record] = tokenize_document(name)
         assert record.surface == name
+
+    @pytest.mark.parametrize(
+        "text, tokens",
+        [
+            # After a boundary that app.resplit moved.
+            (
+                "赤と青き線、走れメロス",
+                [
+                    ("赤", 0, 1),
+                    ("と", 1, 2),
+                    ("青き", 2, 4),
+                    ("線", 4, 5),
+                    ("、", 5, 6),
+                    ("走れ", 6, 8),
+                    ("メロス", 8, 11),
+                ],
+            ),
+            # Two titles, with a name that stays whole between them.
+            (
+                "走れメロスと坊っちゃんと会いに行こう",
+                [
+                    ("走れ", 0, 2),
+                    ("メロス", 2, 5),
+                    ("と", 5, 6),
+                    ("坊っちゃん", 6, 11),
+                    ("と", 11, 12),
+                    ("会い", 12, 14),
+                    ("に", 14, 15),
+                    ("行こう", 15, 18),
+                ],
+            ),
+        ],
+    )
+    def test_split_titles_keep_their_place_in_the_text(self, text, tokens):
+        records = tokenize_document(text)
+        assert [(r.surface, r.char_begin, r.char_end) for r in records] == tokens
+        assert all(text[r.char_begin : r.char_end] == r.surface for r in records)

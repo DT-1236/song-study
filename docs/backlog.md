@@ -16,15 +16,6 @@ so it can be picked up without re-deriving the reasoning.
 
 ## /simplify on PRs #167–#170 (worktree install guard, split titles, ignore any gloss)
 
-- **Make the title split a rule of `repair_boundaries`.** `_split_titles`
-  in `backend/app/tokenization.py` is a second boundary pass wrapped around
-  `repair_boundaries` (`backend/app/resplit.py`), with its own copy of the
-  offset recount. Letting `repair_boundaries` take rules on one morpheme
-  beside its pair rules in `_RULES` puts all re-splitting and offsets in one
-  loop. It could also keep a title that is a JMDict headword whole, with
-  resplit's `_is_dictionary_word`, though no such title is known yet.
-  Costs: `repair_boundaries`' loop and the shape of its rules change.
-  Opus 5, medium: a wrong boundary or offset is silent in every document.
 - **Hide the gloss of an ignored word.** The ignore option is for a gloss
   that shouldn't be there, such as an ululation glossed as a word with
   meaning. Ignoring a word with a gloss keeps it out of the study list
