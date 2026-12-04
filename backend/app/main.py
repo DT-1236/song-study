@@ -1298,7 +1298,10 @@ def set_tokens_ignored(
     document_id: OwnedDocument, body: TokensIgnored, user_id: CurrentUser
 ) -> list[Token]:
     """Mark each of the document's tokens in `token_ids`, which must be one
-    word read and parsed the same way, as needing no gloss, or not."""
+    word read and parsed the same way, as needing no gloss, or not. For a
+    gloss that shouldn't be there (an ululation glossed as a word with
+    meaning): the document hides it, and the word leaves the study list, while
+    it's ignored."""
     with engine().begin() as conn:
         lock_token_group(conn, document_id, body.token_ids)
         conn.execute(

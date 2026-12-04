@@ -13,16 +13,3 @@ so it can be picked up without re-deriving the reasoning.
   sheet", and a `locator.tap` timeout at "phone: a hold low on the
   screen". Find whether the app or the check is wrong, and fix that one.
   Opus 5, medium: touch timing, and a wrong fix can hide a real bug.
-
-## /simplify on PRs #167–#170 (worktree install guard, split titles, ignore any gloss)
-
-- **Hide the gloss of an ignored word.** The ignore option is for a gloss
-  that shouldn't be there, such as an ululation glossed as a word with
-  meaning. Ignoring a word with a gloss keeps it out of the study list
-  (`cards.py`'s `_own_word` and `_unit_word`), but the document still
-  shows the gloss. Hide it wherever the document shows a gloss while
-  `gloss_ignored` is set, and show it again on "Stop ignoring"; keep the
-  gloss itself stored. Keep the button and note text ("Ignore — no gloss
-  needed"): the study-list effect stays silent. Say the intent in the
-  docstrings of `set_tokens_ignored` (`main.py`) and `_unit_word`.
-  Sonnet 5, medium.

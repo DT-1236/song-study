@@ -35,9 +35,17 @@ await check('ignore-any-gloss', async (h) => {
       await tapOrClick(page, button)
       const note = popup.getByText('Ignored: no gloss expected.')
       await note.waitFor()
+      h.expect(
+        (await popup.locator('.gloss-senses li').count()) === 0,
+        `[${device.name}] an ignored word's gloss is hidden`,
+      )
       await h.screenshot(page, 'ignored')
       await tapOrClick(page, popup.getByText('Stop ignoring'))
       await popup.getByText('Ignore — no gloss needed').waitFor()
+      h.expect(
+        (await popup.locator('.gloss-senses li').count()) > 0,
+        `[${device.name}] the gloss comes back on Stop ignoring`,
+      )
       h.expect(!(await note.isVisible()), `[${device.name}] ignoring is undone`)
     }
   } finally {

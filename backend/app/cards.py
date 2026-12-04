@@ -283,7 +283,8 @@ def _unit_word(unit: list, explicit: bool) -> CardTokens | None:
     """The word `unit` is studied as, or None if there isn't one to study.
     `explicit` for a word the user chose to add, which overrides their
     having marked it as needing no gloss, and its reading still being a
-    guess."""
+    guess. Ignoring is for a gloss that shouldn't be there, so it also keeps
+    the word out of the study list."""
     head = unit[0]
     phrase = head.accepted_phrase
     if phrase is not None:

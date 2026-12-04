@@ -1257,9 +1257,9 @@ function ConflictResolver({
   )
 }
 
-// A token's dictionary form, part of speech, and gloss, as its popup and the
-// selection panel show them, with `pieceControls` in the corner of each piece of a
-// gloss shown as its parts.
+// A token's dictionary form, part of speech, and gloss (unless it's ignored),
+// as its popup and the selection panel show them, with `pieceControls` in the
+// corner of each piece of a gloss shown as its parts.
 function GlossDetails({
   token,
   pieceControls,
@@ -1267,7 +1267,8 @@ function GlossDetails({
   token: Token
   pieceControls?: (piece: number) => ReactNode
 }) {
-  const gloss = token.gloss
+  // An ignored word's gloss stays stored but isn't shown.
+  const gloss = token.gloss_ignored ? null : token.gloss
   const posInfo = getPosInfo(token.part_of_speech[0])
   // A merged token shows its group's lookup form and reading, not its own
   // dictionary form, reading, and part of speech (期, き, 名詞).
