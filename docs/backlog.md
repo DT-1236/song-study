@@ -61,14 +61,6 @@ so it can be picked up without re-deriving the reasoning.
   slice's segments with each reading placed once, makes "one slice shows
   each reading" explicit and lets the tests check a whole line at a time.
   Sonnet 5, medium.
-- **Copy each worker's test database from a migrated template.** Under
-  `-n 4`, every worker replays all the migrations into its own database.
-  Migrating `song_study_test` once (from the controller's
-  `pytest_configure`, which has no `PYTEST_XDIST_WORKER`) and creating each
-  worker's with `CREATE DATABASE … TEMPLATE song_study_test` replaces that
-  with a file copy. Time the migrations first: it's only worth the
-  coordination code if they're a noticeable share of a run. Sonnet 5,
-  medium.
 - **LRCLIB timing compares the database's clock with the app's.**
   `lrclib_checked_at` is set with Postgres's `now()`, but the refresh wait
   (`main.py`, `max(checked_at + wait - datetime.now(UTC), …)`) and the
