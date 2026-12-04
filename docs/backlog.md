@@ -14,3 +14,10 @@ so it can be picked up without re-deriving the reasoning.
   taps or clicks the center of the token's first `getClientRects()` rect,
   used by the checks that tap tokens, replaces the gotcha and the filter.
   Sonnet 5, low.
+- **Find why `cold-start` sometimes misses the slow note.** In about one
+  run of three, `frontend/browser/checks/cold-start.mjs` fails at "phone:
+  reload while the login check waits": `.loading-note-slow` doesn't appear
+  within 6s, though `LoadingNote` shows it after 3s. Find whether the note
+  remounts and restarts its timer (an app bug: a slow server would then
+  never get the note) or the check's wait starts late, and fix that one.
+  Opus 5, medium: the cause can be in the app or in the check.

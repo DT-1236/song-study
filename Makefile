@@ -29,17 +29,15 @@ test-frontend: frontend-install
 # npm ci through the link would empty the main checkout's node_modules.
 frontend-install:
 	@if [ -L frontend/node_modules ]; then \
-		target=$$(readlink frontend/node_modules); \
-		if [ ! -e "$$target" ]; then \
-			echo "Error: frontend/node_modules is a dangling symlink to $$target"; \
+		if [ ! -e frontend/node_modules ]; then \
+			echo "Error: frontend/node_modules is a dangling symlink to $$(readlink frontend/node_modules)"; \
 			exit 1; \
 		fi; \
-		main_checkout=$$(dirname $$(dirname "$$target")); \
-		if ! cmp -s frontend/package-lock.json "$$main_checkout/frontend/package-lock.json"; then \
-			echo "Error: frontend/package-lock.json differs from the main checkout"; \
-			echo "  Worktree: frontend/package-lock.json"; \
-			echo "  Main: $$main_checkout/frontend/package-lock.json"; \
-			echo "Run 'npm install' in the main checkout to sync dependencies."; \
+		linked="$$(cd -P frontend/node_modules/.. && pwd)"; \
+		if ! cmp -s frontend/package-lock.json "$$linked/package-lock.json"; then \
+			echo "Error: frontend/package-lock.json differs from $$linked/package-lock.json,"; \
+			echo "the lockfile of the linked install. Unlink frontend/node_modules and run"; \
+			echo "make frontend-install again, to give this checkout an install of its own."; \
 			exit 1; \
 		fi; \
 		echo "frontend/node_modules is a symlink; using the linked install"; \

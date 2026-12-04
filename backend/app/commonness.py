@@ -64,7 +64,14 @@ def jmdict_bands(conn, words: Sequence[HarvestedWord]) -> list[int]:
         # spelling, the word's own or its alternate, that lookup found.
         matched = picked_entries(entries, w.key.idseq) if source == "jmdict" else []
         bands.append(
-            min((_band(set(e["matched_pri"])) for e in matched), default=UNTAGGED_BAND)
+            min(
+                # A row that older code cached after migration 0040 ran (a
+                # server still on the old code during a deploy) has no
+                # matched_pri. It counts as untagged: the band only orders
+                # enrolling, so that's better than a failed session.
+                (_band(set(e.get("matched_pri") or ())) for e in matched),
+                default=UNTAGGED_BAND,
+            )
         )
     return bands
 

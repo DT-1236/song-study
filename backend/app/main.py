@@ -74,12 +74,15 @@ from app.youtube_music import Song, YouTubeMusicUnavailable, search_songs
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Configures the root logger when the server starts, so importing the
-    app (tests, scripts) leaves logging alone.
+    """Configures the root logger and builds the engine when the server
+    starts, so importing the app (tests, scripts) does neither.
     """
     # Uvicorn only configures its own loggers, so without this the app's INFO
     # logs (LRCLIB requests, for one) never show.
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+    # Built here rather than on the first request, so a server with no
+    # database configured fails to start instead of failing every request.
+    engine()
     yield
 
 

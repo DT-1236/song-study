@@ -16,7 +16,7 @@ export function LoadingNote({ label = 'Loading…' }: { label?: string }) {
 
   return (
     <div className="loading-note" role="status">
-      <span className="processing-note">
+      <span className="loading-note-label">
         <span className="spinner" aria-hidden="true" />
         {label}
       </span>

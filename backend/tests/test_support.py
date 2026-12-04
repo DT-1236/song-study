@@ -71,7 +71,8 @@ def test_the_apps_engine_is_this_processs_test_database():
     expected = _test_database_url(os.environ["TEST_DATABASE_URL"], None, XDIST_WORKER)
     assert db.engine() is engine
     assert engine.url.database == make_url(expected).database
-    assert engine.url.database != make_url(os.environ["DATABASE_URL"]).database
+    if app_url := os.environ.get("DATABASE_URL"):
+        assert engine.url.database != make_url(app_url).database
 
 
 def _run_fresh(code: str, worker: str | None) -> subprocess.CompletedProcess:
