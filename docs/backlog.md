@@ -32,13 +32,6 @@ so it can be picked up without re-deriving the reasoning.
   can be studied on its own, as the backend decides it, and offer the
   option only where it is set. Sonnet 5, medium: the flag must match the
   rules in `cards.py`.
-- **Stop `frontend-install` on a broken or mismatched link.** The Makefile
-  skips the install whenever `frontend/node_modules` is a symlink, even if
-  the link is dangling or the worktree's `package-lock.json` differs from
-  the linked install's. Fail with a message in those cases. npm's
-  `node_modules/.package-lock.json` has a different shape from
-  `package-lock.json`, so compare with the main checkout's lockfile
-  instead. Haiku 4.5, low.
 - **Add a harness helper that opens "More options".** The selector
   `.more-options > summary` is typed by hand in
   `frontend/browser/checks/ignore-any-gloss.mjs`, `mobile-gloss-sheet.mjs`
