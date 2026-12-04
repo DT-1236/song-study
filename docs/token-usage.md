@@ -174,6 +174,19 @@ One bucket over is normal variance and needs no post-mortem.
 | 2026-12-01 | Ignore option for every gloss                                          | #170 | initial pass                           | Opus 5.5, high              | —    | 23    | 1.5M       | 8k     | M    |
 | 2026-12-01 | /simplify over PRs #167–#170                                           | #171 | /simplify (4 subagents)                | Opus 5.5, high              | —    | 49    | 4.5M       | 29k    | M    |
 | 2026-12-04 | Loading note for a slow server                                         | #172 | initial pass                           | Opus 5.5, high              | —    | 21    | 1.4M       | 11k    | M    |
+| 2026-12-04 | Backlog sweep 14: `frontend-install` link guard                        | #173 | backlog item                           | Haiku 4.5, low              | —    | 19    | 657k       | 7k     | S    |
+| 2026-12-04 | Backlog sweep 14: harness `openMoreOptions`                            | #173 | backlog item                           | Sonnet 5.5, low             | —    | 9     | 313k       | 3k     | S    |
+| 2026-12-04 | Backlog sweep 14: engine from a settable URL                           | #173 | backlog item                           | Opus 5.5, medium            | —    | 23    | 1.4M       | 15k    | M    |
+| 2026-12-04 | Backlog sweep 14: template test databases (timed, no change)           | #173 | backlog item                           | Sonnet 5.5, medium          | —    | 7     | 278k       | 2k     | S    |
+| 2026-12-04 | Backlog sweep 14: LRCLIB ages on the database's clock                  | #173 | backlog item                           | Sonnet 5.5, medium          | —    | 9     | 340k       | 4k     | S    |
+| 2026-12-04 | Backlog sweep 14: title split as a `repair_boundaries` rule            | #173 | backlog item                           | Opus 5.5, medium            | —    | 17    | 705k       | 9k     | S    |
+| 2026-12-04 | Backlog sweep 14: band from cached gloss entries                       | #173 | backlog item                           | Opus 5.5, medium            | —    | 38    | 3.1M       | 32k    | M    |
+| 2026-12-04 | Backlog sweep 14: `cutLine`                                            | #173 | backlog item                           | Sonnet 5.5, medium          | —    | 15    | 577k       | 6k     | S    |
+| 2026-12-04 | Backlog sweep 14: hide an ignored word's gloss                         | #173 | backlog item                           | Sonnet 5.5, medium          | —    | 13    | 572k       | 5k     | S    |
+| 2026-12-04 | Backlog sweep 14: `mobile-gloss-sheet` failing steps                   | #173 | backlog item                           | Opus 5.5, medium            | —    | 19    | 1.1M       | 11k    | M    |
+| 2026-12-04 | Backlog sweep 14: gather and commit items                              | #173 | backlog sweep                          | Opus 5.5, high              | —    | 54    | 4.2M       | 26k    | M    |
+| 2026-12-04 | Backlog sweep 14 and #172                                              | #173 | /simplify (4 subagents, 2 fix agents)  | Opus 5.5, high              | —    | 132   | 10.9M      | 74k    | L    |
+| 2026-12-04 | Backlog sweep 14                                                       | #173 | /code-review (1 subagent) and fixes    | Opus 5.5, high              | —    | 78    | 9.7M       | 49k    | L    |
 
 ## Post-mortem log
 
