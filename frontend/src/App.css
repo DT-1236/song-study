@@ -1040,7 +1040,8 @@ label.search-include-videos {
   animation: spin 0.7s linear infinite;
 }
 
-.processing-note {
+.processing-note,
+.loading-note-label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1053,12 +1054,6 @@ label.search-include-videos {
   gap: 0.25rem;
   margin: 1rem 0;
   color: var(--text-muted);
-}
-
-.loading-note-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .loading-note-slow {

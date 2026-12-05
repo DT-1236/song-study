@@ -21,31 +21,36 @@ export function wordLabel(lookupForm: string, reading: string | null): string {
   return reading ? `${lookupForm}（${reading}）` : lookupForm
 }
 
-// The code-point range [begin, end) of `text` as furigana segments, one per
-// reading inside the range. A reading that crosses an edge of the range stays
-// whole over the part of its run where the run begins: a run's kana can't be
-// divided by character without misreading compounds like 今日 (きょう), and
-// of the slices a line is cut into, exactly one holds the run's start.
-export function sliceSegments(
+// The line cut at the sorted code-point offsets `cuts`, as one list of
+// furigana segments per slice (`cuts.length + 1` slices, the first starting
+// at 0 and the last running to the end). Each reading appears once, whole,
+// in the slice where its run begins: a run's kana can't be divided by
+// character without misreading compounds like 今日 (きょう). Its other
+// slices show the run's text unread.
+export function cutLine(
   text: string,
   readings: { begin: number; end: number; reading: string }[],
-  begin: number,
-  end?: number,
-): FuriganaSegment[] {
-  const stop = end ?? Array.from(text).length
-  const segments: FuriganaSegment[] = []
-  let at = begin
-  for (const r of readings) {
-    const from = Math.max(r.begin, begin)
-    const to = Math.min(r.end, stop)
-    if (from >= to) continue
-    segments.push({ text: codePointSlice(text, at, from), reading: null })
-    segments.push({
-      text: codePointSlice(text, from, to),
-      reading: from === r.begin ? r.reading : null,
-    })
-    at = to
-  }
-  segments.push({ text: codePointSlice(text, at, stop), reading: null })
-  return segments
+  cuts: number[],
+): FuriganaSegment[][] {
+  const chars = Array.from(text)
+  const slice = (from: number, to: number) => chars.slice(from, to).join('')
+  const bounds = [0, ...cuts, chars.length]
+  return bounds.slice(0, -1).map((begin, i) => {
+    const stop = bounds[i + 1]
+    const segments: FuriganaSegment[] = []
+    let at = begin
+    for (const r of readings) {
+      const from = Math.max(r.begin, begin)
+      const to = Math.min(r.end, stop)
+      if (from >= to) continue
+      segments.push({ text: slice(at, from), reading: null })
+      segments.push({
+        text: slice(from, to),
+        reading: from === r.begin ? r.reading : null,
+      })
+      at = to
+    }
+    segments.push({ text: slice(at, stop), reading: null })
+    return segments
+  })
 }

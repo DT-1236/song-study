@@ -670,6 +670,23 @@ def test_the_document_says_how_long_until_a_refresh_is_allowed(
     assert get_document(document_id).lrclib_refresh_wait_seconds == 0
 
 
+def test_the_cooldown_ignores_the_apps_clock(
+    committed_engine, fake_lrclib, monkeypatch
+):
+    class SkewedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return super().now(tz) - timedelta(hours=1)
+
+    monkeypatch.setattr(main, "datetime", SkewedDatetime)
+    document_id = _linked_document(fake_lrclib, [(1.0, WEATHER)])
+    age_lrclib_check(document_id, timedelta(minutes=2))
+
+    assert 110 < get_document(document_id).lrclib_refresh_wait_seconds <= 180
+    age_lrclib_check(document_id, timedelta(minutes=6))
+    refresh_lrclib(document_id)
+
+
 def test_a_failed_refresh_doesnt_start_the_cooldown(committed_engine, fake_lrclib):
     document_id = _linked_document(fake_lrclib, [(1.0, WEATHER)])
     age_lrclib_check(document_id, timedelta(minutes=6))

@@ -94,7 +94,8 @@ absolute path.
 | `h.timeLines(id, { start, step })`               | Times every non-blank line of a document, `step` seconds each from `start`; returns the lines.                                                                                                                                                                                                       |
 
 And from `harness.mjs`, each taking a page: `isShown`, `settle` (waits for
-CSS transitions to finish), `tapOrClick` (`tap()` throws without touch), `sidewaysOverflow`, `smallTapTargets` (under
+CSS transitions to finish), `tapOrClick` (`tap()` throws without touch), `openMoreOptions(page, scope)`
+(opens the "More options" disclosure inside `scope`), `sidewaysOverflow`, `smallTapTargets` (under
 44×44), `smallInputFonts` (under 16px), `tokenized` (waits for the processed
 tokens), `token(page, surface, nth)`,
 `playerReady`, `videoFrame`, `videoTime` and `rotate`. For touch gestures `tap()` can't
@@ -188,8 +189,13 @@ BROWSER_WEB_PORT=5211`. The test database is shared, so don't run two
   check needs into place, as `mobile-gloss-sheet`'s low hold does.
 - **A touch lands on anything clickable within about 8px,** as on a phone
   (Chromium's touch adjustment), so a "tap on blank space" needs about 12px
-  clear of tokens, buttons and the gloss sheet around it.
-  `checks/mobile-gloss-sheet.mjs`'s `blankPoint` finds one.
+  clear of tokens, buttons and the gloss sheet all around it, diagonals
+  included: a token's corner can be in reach while the four sides are
+  clear. `checks/mobile-gloss-sheet.mjs`'s `blankPoint` finds one.
+- **A token can wrap onto the next line.** Its box then spans both lines,
+  and the box's center (what `center()` and `tap()` use) can be blank space
+  between them. A check that touches a token it picks by position should
+  pick one with a single `getClientRects()` rect.
 - **A swipe can't scroll past the end.** A gloss sheet's room at the end of
   the lyrics goes as soon as a touch closes it, so a check that swipes
   near the end should swipe back toward the top.

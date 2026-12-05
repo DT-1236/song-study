@@ -29,6 +29,17 @@ test-frontend: frontend-install
 # npm ci through the link would empty the main checkout's node_modules.
 frontend-install:
 	@if [ -L frontend/node_modules ]; then \
+		if [ ! -e frontend/node_modules ]; then \
+			echo "Error: frontend/node_modules is a dangling symlink to $$(readlink frontend/node_modules)"; \
+			exit 1; \
+		fi; \
+		linked="$$(cd -P frontend/node_modules/.. && pwd)"; \
+		if ! cmp -s frontend/package-lock.json "$$linked/package-lock.json"; then \
+			echo "Error: frontend/package-lock.json differs from $$linked/package-lock.json,"; \
+			echo "the lockfile of the linked install. Unlink frontend/node_modules and run"; \
+			echo "make frontend-install again, to give this checkout an install of its own."; \
+			exit 1; \
+		fi; \
 		echo "frontend/node_modules is a symlink; using the linked install"; \
 	else \
 		$(MAKE) --no-print-directory frontend/node_modules/.package-lock.json; \

@@ -22,7 +22,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 import pytest
 from sqlalchemy import MetaData, text
 
-# Must be imported before anything that imports app.db.
+# Must be imported before anything uses app.db's engine.
 from tests.support import (
     XDIST_WORKER,
     drop_test_database,

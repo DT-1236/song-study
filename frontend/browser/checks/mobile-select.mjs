@@ -8,6 +8,7 @@ import {
   DESKTOP,
   finger,
   isShown,
+  openMoreOptions,
   PHONE,
   settle,
   sidewaysOverflow,
@@ -31,7 +32,7 @@ await check('mobile-select', async (h) => {
   await tokenized(page)
   await (await token(page, '蜘蛛')).tap()
   await settle(page)
-  await page.locator('.gloss-sheet .more-options > summary').tap()
+  await openMoreOptions(page, page.locator('.gloss-sheet'))
   await page.locator('.gloss-sheet .gloss-select-option').tap()
   await settle(page)
   h.expect(!(await isShown(page, '.gloss-popup')), 'Select closes the gloss')

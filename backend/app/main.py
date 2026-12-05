@@ -5,7 +5,7 @@ import os
 import re
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from typing import Literal, NamedTuple
@@ -74,12 +74,15 @@ from app.youtube_music import Song, YouTubeMusicUnavailable, search_songs
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Configures the root logger when the server starts, so importing the
-    app (tests, scripts) leaves logging alone.
+    """Configures the root logger and builds the engine when the server
+    starts, so importing the app (tests, scripts) does neither.
     """
     # Uvicorn only configures its own loggers, so without this the app's INFO
     # logs (LRCLIB requests, for one) never show.
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+    # Built here rather than on the first request, so a server with no
+    # database configured fails to start instead of failing every request.
+    engine()
     yield
 
 
@@ -307,8 +310,8 @@ class Document(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _count_refresh_wait(cls, data):
-        if isinstance(data, dict) and "lrclib_checked_at" in data:
-            wait = _time_left(data["lrclib_checked_at"], LRCLIB_REFRESH_COOLDOWN)
+        if isinstance(data, dict) and "lrclib_checked_age" in data:
+            wait = _time_left(data["lrclib_checked_age"], LRCLIB_REFRESH_COOLDOWN)
             data = {**data, "lrclib_refresh_wait_seconds": wait.total_seconds()}
         return data
 
@@ -331,7 +334,7 @@ def create_document(document: DocumentCreate, user_id: CurrentUser) -> Document:
     if document.lrclib_uri is not None:
         lrclib_uri, lyrics = _fetch_lrclib_for_link(document.lrclib_uri)
 
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         try:
             row = conn.execute(
                 text(
@@ -360,7 +363,7 @@ def create_document(document: DocumentCreate, user_id: CurrentUser) -> Document:
                 },
             ).one()
         except IntegrityError as exc:
-            with engine.connect() as lookup_conn:
+            with engine().connect() as lookup_conn:
                 existing = lookup_conn.execute(
                     text(
                         "SELECT title FROM documents WHERE owner_id = :owner_id AND youtube_video_id = :youtube_video_id"
@@ -391,12 +394,12 @@ LRCLIB_RECHECK_AFTER = timedelta(hours=24)
 LRCLIB_RETRY_FAILED_AFTER = timedelta(minutes=10)
 
 
-def _time_left(checked_at: datetime | None, wait: timedelta) -> timedelta:
-    """How much longer until `wait` has passed since `checked_at`; zero if it
-    has, or if there was no check."""
-    if checked_at is None:
+def _time_left(age: timedelta | None, wait: timedelta) -> timedelta:
+    """How much longer until `wait` has passed, for a check that is `age`
+    old; zero if it has, or if there was no check."""
+    if age is None:
         return timedelta(0)
-    return max(checked_at + wait - datetime.now(UTC), timedelta(0))
+    return max(wait - age, timedelta(0))
 
 
 @api.get("/documents/{document_id}", response_model=Document)
@@ -405,7 +408,7 @@ def get_document(document_id: OwnedDocument, user_id: CurrentUser) -> Document:
     to a track there and was last checked over `LRCLIB_RECHECK_AFTER` ago.
     A check LRCLIB refused under `LRCLIB_RETRY_FAILED_AFTER` ago isn't
     retried: its error is shown with the stored lyrics instead."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         row = owned_document_row(conn, document_id, user_id)
 
     if row is None:
@@ -414,9 +417,9 @@ def get_document(document_id: OwnedDocument, user_id: CurrentUser) -> Document:
     document = Document(**row._mapping)
     if document.lrclib_uri is None:
         return document
-    if _time_left(row.lrclib_checked_at, LRCLIB_RECHECK_AFTER) > timedelta(0):
+    if _time_left(row.lrclib_checked_age, LRCLIB_RECHECK_AFTER) > timedelta(0):
         return document
-    if _time_left(row.lrclib_failed_at, LRCLIB_RETRY_FAILED_AFTER) > timedelta(0):
+    if _time_left(row.lrclib_failed_age, LRCLIB_RETRY_FAILED_AFTER) > timedelta(0):
         return document.model_copy(update={"lrclib_sync_error": row.lrclib_failure})
 
     try:
@@ -436,7 +439,7 @@ def refresh_lrclib(document_id: OwnedDocument, user_id: CurrentUser) -> Document
     """Reload the linked document's lyrics from LRCLIB now, however recently
     they were checked — but no sooner than `LRCLIB_REFRESH_COOLDOWN` after
     the last check, so the button can't be used to hammer LRCLIB."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         row = owned_document_row(conn, document_id, user_id)
 
     if row is None:
@@ -445,7 +448,7 @@ def refresh_lrclib(document_id: OwnedDocument, user_id: CurrentUser) -> Document
         raise HTTPException(
             status_code=409, detail="This document isn't linked to LRCLIB."
         )
-    wait = _time_left(row.lrclib_checked_at, LRCLIB_REFRESH_COOLDOWN)
+    wait = _time_left(row.lrclib_checked_age, LRCLIB_REFRESH_COOLDOWN)
     if wait > timedelta(0):
         raise LrclibRefreshTooSoon(wait.total_seconds())
 
@@ -467,7 +470,7 @@ def _sync_error(exc: LrclibError | LrclibUnavailable) -> str:
 def _record_lrclib_failure(document_id: int, uri: str, exc: LrclibError) -> None:
     """Record that LRCLIB just refused the document's track at `uri` with
     `exc`, unless the document has since been linked elsewhere."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         conn.execute(
             text(
                 """
@@ -489,7 +492,7 @@ def _sync_with_lrclib(document_id: int, user_id: int, uri: str) -> Document:
     # Fetched with no transaction open, since LRCLIB can take seconds to
     # answer.
     lyrics = fetch_lyrics(uri)
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         current = _lock_document(conn, document_id, user_id)
         # Left alone if it was unlinked, or linked elsewhere, since `lyrics`
         # was fetched.
@@ -599,7 +602,7 @@ def update_document_text(
 
     A document whose lyrics LRCLIB replaces takes them from there, so its
     text can't be edited until it's unlinked."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         # Its tokens are dropped by the trigger from migration 0034.
         row = conn.execute(
             text(
@@ -639,7 +642,7 @@ def link_lrclib(
     with the track's (readings picked for it are reset unless the text is
     the same) or keeping its lyrics and readings as they are."""
     uri, lyrics = _fetch_lrclib_for_link(body.uri)
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         return _store_lrclib_lyrics(
             conn,
             _lock_document(conn, document_id, user_id),
@@ -654,7 +657,7 @@ def unlink_lrclib(document_id: OwnedDocument, user_id: CurrentUser) -> Document:
     """Stop loading the document's lyrics from LRCLIB, keeping the ones it
     has, which become editable."""
     # Its line timings are kept, since they still match its unchanged text.
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         row = conn.execute(
             text(
                 f"""
@@ -697,7 +700,7 @@ def save_line_timings(
 ) -> Document:
     """Save `body.lines` as the document's line timings, used in place of
     LRCLIB's for as long as its lyrics stay `body.text`."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         current = _lock_document(conn, document_id, user_id)
         if current.text != body.text:
             raise HTTPException(
@@ -772,7 +775,7 @@ def list_documents(
 
     # A transaction, since the gloss of a word the cache has lost is looked up
     # again and stored.
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         rows = conn.execute(
             text(
                 f"""
@@ -1109,7 +1112,7 @@ def _document_tokens(document_id: int, *, retry: bool) -> DocumentTokens:
     """The document's tokens, if it's been processed; otherwise starts it
     processing, unless it already is or — unless `retry` — it failed, and
     says which."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         fetched = _read_tokens(conn, document_id, cache_only=True)
 
     if fetched.tokens:
@@ -1125,7 +1128,7 @@ def _document_tokens(document_id: int, *, retry: bool) -> DocumentTokens:
             return DocumentTokens(status="failed", detail=PROCESSING_FAILED)
         # Processed since its tokens were read above, or it has none to make.
 
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         # Tokens missing their gloss link: tokenized before gloss support
         # existed, or unlinked by a migration that reset the gloss cache (as
         # 0005 did).
@@ -1167,7 +1170,7 @@ def resolve_token_conflict(
     body: ConflictResolution,
     user_id: CurrentUser,
 ) -> Token:
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         resolve_conflict(conn, document_id, token_id, body.conflict_id)
 
         return _fetch_token(conn, document_id, token_id)
@@ -1184,7 +1187,7 @@ def accept_phrase_suggestions_endpoint(
     """Apply each of `conflict_ids` — phrase suggestions, or split predicate
     groups to merge again — as accept_phrase_suggestions does. Returns every
     token they changed."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         affected = accept_phrase_suggestions(conn, document_id, body.conflict_ids)
 
         return _fetch_tokens(conn, document_id, token_ids=affected)
@@ -1196,7 +1199,7 @@ def resolve_phrase_furigana_endpoint(
 ) -> list[Token]:
     """Apply `conflict_id`, one of a phrase's alternative furigana splits.
     Returns the tokens it changed."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         affected = resolve_phrase_furigana(conn, document_id, body.conflict_id)
 
         return _fetch_tokens(conn, document_id, token_ids=affected)
@@ -1211,7 +1214,7 @@ def unmerge_phrase_tokens(
 ) -> list[Token]:
     """Split the group token_id is merged into, found from any member of it.
     Returns the tokens it changed."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         affected = unmerge_phrase(conn, document_id, token_id)
 
         if not affected:
@@ -1228,7 +1231,7 @@ def get_alternate_readings(
 ) -> list[dict]:
     """Every reading token_id can be given (see token_reading_options), as
     options to apply through /tokens/reading."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         return token_reading_options(conn, document_id, token_id)
 
 
@@ -1253,7 +1256,7 @@ def correct_token_reading(
     body: ReadingCorrection,
     user_id: CurrentUser,
 ) -> Token:
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         correct_reading(conn, document_id, token_id, body.reading)
 
         return _fetch_token(conn, document_id, token_id)
@@ -1282,7 +1285,7 @@ def apply_tokens_reading(
     which must be one word read and parsed the same way, as select_reading
     does. Returns every token whose gloss changed, which includes the rest
     of any group one of them is in."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         affected = select_reading(
             conn, document_id, body.token_ids, body.reading, body.furigana_spans
         )
@@ -1298,8 +1301,11 @@ def set_tokens_ignored(
     document_id: OwnedDocument, body: TokensIgnored, user_id: CurrentUser
 ) -> list[Token]:
     """Mark each of the document's tokens in `token_ids`, which must be one
-    word read and parsed the same way, as needing no gloss, or not."""
-    with engine.begin() as conn:
+    word read and parsed the same way, as needing no gloss, or not. For a
+    gloss that shouldn't be there (an ululation glossed as a word with
+    meaning): the document hides it, and the word leaves the study list, while
+    it's ignored."""
+    with engine().begin() as conn:
         lock_token_group(conn, document_id, body.token_ids)
         conn.execute(
             text(
@@ -1332,7 +1338,7 @@ def get_piece_words(
     in katakana: every word JMDict has with the piece's reading, to pick
     from through /tokens/piece-word."""
     # A transaction, since a lookup the cache doesn't have is stored.
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         options = piece_word_options(conn, document_id, token_id, piece)
     return [WordOption(**option) for option in options]
 
@@ -1349,7 +1355,7 @@ def pick_piece_word_endpoint(
 ) -> list[Token]:
     """Pick a word for a piece of the tokens' gloss, as pick_piece_word
     does. Returns the tokens."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         pick_piece_word(conn, document_id, body.token_ids, body.piece, body.idseq)
         return _fetch_tokens(conn, document_id, token_ids=body.token_ids)
 
@@ -1431,7 +1437,7 @@ def get_document_words(
     their cards, where it is, with their card for it if they have one."""
     # A transaction, since a gloss the cache has lost is looked up again and
     # stored.
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         words = document_words(conn, user_id, document_id)
     return [
         DocumentWord(
@@ -1459,7 +1465,7 @@ def add_token_card(
     if they removed it, as enroll_token does. `piece` names which word or
     grammar term of a gloss's pieces, for a token sung in katakana or in a
     group."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         row = enroll_token(conn, user_id, document_id, token_id, piece)
     return StudyCard(**row._mapping)
 
@@ -1489,7 +1495,7 @@ def review_card(
 ) -> ReviewResult:
     """Schedule the user's card after an answer, rated from its correctness
     and how long it took."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         rating, review_id, row = study.review_card(
             conn,
             user_id,
@@ -1507,7 +1513,7 @@ def review_card(
 def push_out_card(card_id: int, body: PushOut, user_id: CurrentUser) -> StudyCard:
     """Reschedule the user's card 1, 3 or 6 months out, for a word they
     already knew. Not a review: nothing is logged."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         row = study.push_out(conn, user_id, card_id, body.months)
     return StudyCard(**row._mapping)
 
@@ -1516,7 +1522,7 @@ def push_out_card(card_id: int, body: PushOut, user_id: CurrentUser) -> StudyCar
 def suspend_card(card_id: int, user_id: CurrentUser) -> StudyCard:
     """Remove the user's card from study, keeping its history; adding the
     word again (add_token_card) restores it."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         row = study.suspend_card(conn, user_id, card_id)
     return StudyCard(**row._mapping)
 
@@ -1557,7 +1563,7 @@ def _correct_card(
     correct: Callable[[object], object],
 ) -> CardCorrection:
     """study.correct_card in a transaction of its own, as a response."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         card, kept = study.correct_card(
             conn,
             user_id,
@@ -1614,7 +1620,7 @@ def get_all_songs_queue(user_id: CurrentUser) -> StudyQueue:
     from."""
     # A transaction, since a gloss the cache has lost is looked up again
     # and stored.
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         return _study_queue(study.all_songs_queue(conn, user_id))
 
 
@@ -1623,7 +1629,7 @@ def start_song_session(document_id: OwnedDocument, user_id: CurrentUser) -> Stud
     """Start studying the song: enroll new words from it, up to its daily
     limit, and return the user's due cards for its words, each with a line
     of the song to play and the options to answer it from."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         return _study_queue(study.song_queue(conn, user_id, document_id))
 
 
@@ -1632,7 +1638,7 @@ def get_song_readiness(
     document_id: OwnedDocument, user_id: CurrentUser
 ) -> study.Readiness:
     """How ready the user is for the song as of now."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         readiness = study.documents_readiness(conn, user_id, [document_id])
     return readiness[document_id]
 
@@ -1647,7 +1653,7 @@ def get_run_through(document_id: OwnedDocument, user_id: CurrentUser) -> RunThro
     """The song's lines in order, each with the words in it that the user's
     cards say they're forgetting, for playing it through and pausing on
     those. Not a review: nothing is logged and no card moves."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         video_id, lines = study.run_through(conn, user_id, document_id)
     return RunThrough(youtube_video_id=video_id, lines=lines)
 
@@ -1659,7 +1665,7 @@ class StudySettings(BaseModel):
 @api.get("/study/settings", response_model=StudySettings)
 def get_study_settings(user_id: CurrentUser) -> StudySettings:
     """The user's study settings."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         return StudySettings(
             desired_retention=study.get_desired_retention(conn, user_id)
         )
@@ -1669,7 +1675,7 @@ def get_study_settings(user_id: CurrentUser) -> StudySettings:
 def save_study_settings(settings: StudySettings, user_id: CurrentUser) -> StudySettings:
     """Save the user's study settings. A new desired retention applies from
     each card's next review; due dates already set stay as they are."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         return StudySettings(
             desired_retention=study.set_desired_retention(
                 conn, user_id, settings.desired_retention
@@ -1686,7 +1692,7 @@ def get_song_study_settings(
     document_id: OwnedDocument, user_id: CurrentUser
 ) -> SongStudySettings:
     """The study settings of one of the user's songs."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         return SongStudySettings(
             new_cards_per_day=study.get_new_cards_per_day(conn, user_id, document_id)
         )
@@ -1697,7 +1703,7 @@ def save_song_study_settings(
     document_id: OwnedDocument, settings: SongStudySettings, user_id: CurrentUser
 ) -> SongStudySettings:
     """Save the study settings of one of the user's songs."""
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         return SongStudySettings(
             new_cards_per_day=study.set_new_cards_per_day(
                 conn, user_id, document_id, settings.new_cards_per_day

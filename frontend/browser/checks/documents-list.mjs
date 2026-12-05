@@ -13,8 +13,7 @@ await check('documents-list', async (h) => {
 
     const page = await h.open('/documents', device)
     // Holds the tokens back until the processing state has been looked at.
-    let release
-    const released = new Promise((resolve) => (release = resolve))
+    const { promise: released, resolve: release } = Promise.withResolvers()
     await h.stub(
       page,
       /\/api\/documents\/\d+\/tokens(\/processing)?$/,

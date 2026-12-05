@@ -71,7 +71,7 @@ async def callback(request: Request):
     token = await oauth.google.authorize_access_token(request)
     info = token["userinfo"]
     email = info.get("email")
-    with engine.begin() as conn:
+    with engine().begin() as conn:
         user_id = upsert_google_user(
             conn, info["sub"], email, info.get("name") or email or ""
         )
@@ -89,7 +89,7 @@ class Me(BaseModel):
 @router.get("/me", response_model=Me)
 def me(user_id: int = Depends(current_user_id)) -> Me:
     """The logged-in user."""
-    with engine.connect() as conn:
+    with engine().connect() as conn:
         row = conn.execute(
             text("SELECT id, name, email FROM users WHERE id = :id"), {"id": user_id}
         ).one_or_none()

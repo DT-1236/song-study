@@ -41,6 +41,7 @@ import type {
   Document,
   DocumentWord,
   FuriganaSpan,
+  Gloss,
   LineTiming,
   LrclibLyrics,
   PhraseConflictValue,
@@ -282,6 +283,12 @@ function hasReadingOptions(token: Token): boolean {
     !isInAcceptedPhrase(token) &&
     readingConflicts(token).length > 0
   )
+}
+
+// The gloss of a token whose senses are shown: none for an ignored word,
+// whose gloss stays stored but isn't shown.
+function shownGloss(token: Token): Gloss | null {
+  return token.gloss_ignored ? null : token.gloss
 }
 
 // Whether a token opens a gloss popup, and so can be hovered, pinned, and
@@ -1257,9 +1264,9 @@ function ConflictResolver({
   )
 }
 
-// A token's dictionary form, part of speech, and gloss, as its popup and the
-// selection panel show them, with `pieceControls` in the corner of each piece of a
-// gloss shown as its parts.
+// A token's dictionary form, part of speech, and gloss (unless it's ignored),
+// as its popup and the selection panel show them, with `pieceControls` in the
+// corner of each piece of a gloss shown as its parts.
 function GlossDetails({
   token,
   pieceControls,
@@ -1267,7 +1274,10 @@ function GlossDetails({
   token: Token
   pieceControls?: (piece: number) => ReactNode
 }) {
+  // The header lines below read the gloss even when it's ignored; only its
+  // senses and pieces are hidden.
   const gloss = token.gloss
+  const senseGloss = shownGloss(token)
   const posInfo = getPosInfo(token.part_of_speech[0])
   // A merged token shows its group's lookup form and reading, not its own
   // dictionary form, reading, and part of speech (期, き, 名詞).
@@ -1314,16 +1324,16 @@ function GlossDetails({
           </>
         )
       )}
-      {gloss && gloss.source === 'composite' ? (
+      {senseGloss && senseGloss.source === 'composite' ? (
         <div className="gloss-composite">
           <div className="gloss-composite-note">
-            {gloss.looked_up_as
+            {senseGloss.looked_up_as
               ? 'Written in katakana, which has no dictionary entry — looked up as hiragana.'
-              : gloss.pieces.some((p) => p.note)
+              : senseGloss.pieces.some((p) => p.note)
                 ? 'A word and the grammar attached to it — shown here as its parts.'
                 : 'No single dictionary entry for this whole word — shown here as its parts.'}
           </div>
-          {gloss.pieces.map((piece, i) => (
+          {senseGloss.pieces.map((piece, i) => (
             <div key={i} className="gloss-piece">
               {pieceControls?.(i)}
               <div className="gloss-popup-reading">
@@ -1349,12 +1359,12 @@ function GlossDetails({
           ))}
         </div>
       ) : (
-        gloss && (
+        senseGloss && (
           <>
             {!merged && (
-              <div className="gloss-popup-reading">{gloss.reading}</div>
+              <div className="gloss-popup-reading">{senseGloss.reading}</div>
             )}
-            <SenseList senses={gloss.senses} />
+            <SenseList senses={senseGloss.senses} />
           </>
         )
       )}
@@ -1494,9 +1504,10 @@ function GlossPopup({
   )
   // From the gloss rather than `words`, which lists only the pieces whose
   // shown word is studyable.
+  const pieceGloss = shownGloss(token)
   const wordPieces =
-    token.gloss?.looked_up_as != null
-      ? token.gloss.pieces.flatMap((piece, i) => (piece.is_word ? [i] : []))
+    pieceGloss?.looked_up_as != null
+      ? pieceGloss.pieces.flatMap((piece, i) => (piece.is_word ? [i] : []))
       : []
 
   // As a sheet: its height is published as --sheet-height, so the lyrics can

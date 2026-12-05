@@ -12,8 +12,7 @@ await check('new-document-processing', async (h) => {
     const page = await h.open('/new', device)
     // Holds the tokens back until the processing state has been looked at:
     // the request starting their processing, and the polls after it.
-    let release
-    const released = new Promise((resolve) => (release = resolve))
+    const { promise: released, resolve: release } = Promise.withResolvers()
     await h.stub(
       page,
       /\/api\/documents\/\d+\/tokens(\/processing)?$/,
