@@ -2,7 +2,7 @@
 // the Auto-scroll toggle is dimmed and badged with which one, still switches
 // the setting, and once the gloss is unpinned the lyrics scroll straight
 // back to the line being sung. On touch, a press holds them from its start,
-// and a tap's end doesn't scroll.
+// and its end scrolls back as an unpin does.
 import {
   center,
   check,
@@ -185,7 +185,7 @@ await check('autoscroll-hold', async (h) => {
   )
   await phone.locator('.gloss-popup .gloss-close').tap()
 
-  h.step('phone: a tap while playing does not scroll to the line')
+  h.step('phone: a tap while playing scrolls to the line, then the word')
   await phone.locator('.player-controls button[aria-label="Play"]').tap()
   // Playing, not only marked: the first line is marked sung while paused.
   await phone.waitForSelector('.player-controls button[aria-label="Pause"]')
@@ -193,19 +193,30 @@ await check('autoscroll-hold', async (h) => {
     const content = document.querySelector('.content')
     content.scrollTo({ top: content.scrollHeight })
   })
-  // Counts auto-scroll's scrolls to the line being sung. The preview then
-  // scrolls its own word into view, which would hide a jump and back.
+  // What each scroll into view is to: the line being sung (auto-scroll), the
+  // word whose preview opened, or something else.
   await phone.evaluate(() => {
-    window.scrollsToPlaying = 0
+    window.scrolledTo = []
     const scrollIntoView = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = function (...args) {
-      if (this.classList.contains('playing')) window.scrollsToPlaying += 1
+      window.scrolledTo.push(
+        this.classList.contains('gloss-open')
+          ? 'word'
+          : this === document.querySelector('.lyrics-box .playing')
+            ? 'line'
+            : 'other',
+      )
       return scrollIntoView.apply(this, args)
     }
   })
-  const lastWord = phone.locator('.lyrics-box .token.has-gloss').last()
-  at = await center(lastWord)
-  await f.down(at.x, at.y)
+  // Held as the element itself: the preview opens inside it, and could
+  // change what a selector matches.
+  const lastWord = await phone
+    .locator('.lyrics-box .token.has-gloss')
+    .last()
+    .elementHandle()
+  const box = await lastWord.boundingBox()
+  await f.down(box.x + box.width / 2, box.y + box.height / 2)
   await f.up()
   await phone.waitForSelector('.gloss-popup')
   // Effects run before the next frame.
@@ -213,8 +224,21 @@ await check('autoscroll-hold', async (h) => {
     () => new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
   )
   h.expect(
-    (await phone.evaluate(() => window.scrollsToPlaying)) === 0,
-    "a tap's end doesn't scroll to the line being sung",
+    await lastWord.evaluate((el) => el.classList.contains('gloss-open')),
+    "the tapped word's preview is the one open",
+  )
+  const scrolledTo = await phone.evaluate(() => window.scrolledTo)
+  h.expect(
+    scrolledTo.includes('line') && scrolledTo.at(-1) === 'word',
+    "a tap's end scrolls to the line being sung, then the preview to its word",
+    JSON.stringify(scrolledTo),
+  )
+  const wordBox = await lastWord.boundingBox()
+  const sheetTop = (await phone.locator('.gloss-popup').boundingBox()).y
+  h.expect(
+    wordBox.y >= 0 && wordBox.y + wordBox.height <= sheetTop + 0.5,
+    'the tapped word ends in view above the sheet',
+    JSON.stringify({ wordBox, sheetTop }),
   )
   await phone.locator('.player-controls button[aria-label="Pause"]').tap()
 })

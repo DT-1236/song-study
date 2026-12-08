@@ -1863,6 +1863,9 @@ const TokenSpan = memo(function TokenSpan({
 const LONG_PRESS_MS = 500
 // How far a held touch can move and still count as held in place.
 const PRESS_SLOP_PX = 10
+// How long a tap holds auto-scroll after the finger lifts, if the click the
+// tap sends never comes.
+const CLICK_WAIT_MS = 300
 
 const TokenizedText = memo(function TokenizedText({
   tokens,
@@ -1943,15 +1946,13 @@ const TokenizedText = memo(function TokenizedText({
   }, [autoScrollHold, onAutoScrollHoldChange])
 
   const boxRef = useRef<HTMLDivElement>(null)
-  // Once a pin or a selection ends, this scrolls straight back to the line
-  // being sung. A press that ends without pinning doesn't: it was a tap,
-  // which opens a preview where the reader has scrolled to.
+  // Once the hold ends (a press too, pinned or not), this scrolls straight
+  // back to the line being sung.
   useScrollPlayingIntoView(
     boxRef,
     playingLine,
-    autoScroll && pinnedId === null && selected.length === 0,
+    autoScroll && autoScrollHold === null,
     playing,
-    pressing,
   )
 
   const sheet = useMediaQuery(NO_HOVER)
@@ -2067,11 +2068,26 @@ const TokenizedText = memo(function TokenizedText({
   const swallowClickRef = useRef(false)
   // Ends the press being held, if any.
   const endPressRef = useRef<(() => void) | null>(null)
+  // Set while a tap's hold on auto-scroll waits for the tap's click. It ends
+  // there, not as the finger lifts: scrolling to the line being sung first
+  // would move another word under the finger for the click to land on.
+  const tapHoldTimeoutRef = useRef<number | null>(null)
+
+  // Ends a tap's hold on auto-scroll, if one is waiting.
+  function endTapHold() {
+    if (tapHoldTimeoutRef.current === null) return
+    window.clearTimeout(tapHoldTimeoutRef.current)
+    tapHoldTimeoutRef.current = null
+    setPressing(false)
+  }
 
   useEffect(() => {
     return () => {
       if (hoverLeaveTimeoutRef.current !== null) {
         window.clearTimeout(hoverLeaveTimeoutRef.current)
+      }
+      if (tapHoldTimeoutRef.current !== null) {
+        window.clearTimeout(tapHoldTimeoutRef.current)
       }
       endPressRef.current?.()
     }
@@ -2092,6 +2108,7 @@ const TokenizedText = memo(function TokenizedText({
     )
       return
     endPressRef.current?.()
+    endTapHold()
     const id = tokens[index].id
     const { pointerId, clientX, clientY } = event
     const pressedElements = tokenGroupElements(
@@ -2153,8 +2170,11 @@ const TokenizedText = memo(function TokenizedText({
         window.removeEventListener('pointermove', handleMove)
       }
     }
+    // A tap: its hold lasts until its click (see tapHoldTimeoutRef).
     const handleUp = (e: PointerEvent) => {
-      if (e.pointerId === pointerId) endPress()
+      if (e.pointerId !== pointerId) return
+      stopListening()
+      tapHoldTimeoutRef.current = window.setTimeout(endTapHold, CLICK_WAIT_MS)
     }
     // The browser took the touch over to scroll: a swipe, which closes a
     // preview as one starting anywhere else does.
@@ -2164,10 +2184,13 @@ const TokenizedText = memo(function TokenizedText({
       setHoveredId(null)
     }
     const listening = new AbortController()
-    function endPress() {
+    function stopListening() {
       stopCountdown()
       listening.abort()
       endPressRef.current = null
+    }
+    function endPress() {
+      stopListening()
       setPressing(false)
     }
     const { signal } = listening
@@ -2224,6 +2247,10 @@ const TokenizedText = memo(function TokenizedText({
 
   function handleClick(index: number, event: React.MouseEvent<HTMLElement>) {
     event.stopPropagation()
+    // The snap back to the line being sung this lets through still comes
+    // before the preview this opens scrolls its own word into view: that
+    // waits a render, for the preview's element.
+    endTapHold()
     if (event.shiftKey) {
       setPinnedId(null)
       toggleSelected(index, event.currentTarget)
