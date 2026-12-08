@@ -3247,9 +3247,10 @@ export function DocumentViewPage() {
     <div className="new-document-form">
       <div className="document-header" ref={setHeaderEl}>
         <h1>{doc.title}</h1>
-        <Link to={`/documents/${doc.id}/study`}>Study this song</Link>
-        {' · '}
-        <Link to={`/documents/${doc.id}/run-through`}>Run through it</Link>
+        <nav className="document-actions">
+          <Link to={`/documents/${doc.id}/study`}>Study this song</Link>
+          <Link to={`/documents/${doc.id}/run-through`}>Run through it</Link>
+        </nav>
 
         <label htmlFor="title">Title</label>
         <p id="title" className="readonly-text">

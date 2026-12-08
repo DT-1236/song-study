@@ -1659,6 +1659,35 @@ label.search-include-videos {
   gap: 0.5rem;
 }
 
+/* Links to the song's other pages, in one row. They look like the player
+   bar's buttons, but stay links because they go to another page. */
+.document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.document-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* As a button is by default, so min-height counts the padding too. */
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg-elevated);
+  color: var(--text);
+  white-space: nowrap;
+  transition: border-color 0.25s;
+}
+
+.document-actions a:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 /* The selection panel hangs from an anchor at the top of the lyrics. The
    anchor takes no space, so opening the panel never shifts them, and the
    panel reaches no further than --header-height above it: over the page
