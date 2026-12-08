@@ -187,6 +187,7 @@ One bucket over is normal variance and needs no post-mortem.
 | 2026-12-04 | Backlog sweep 14: gather and commit items                              | #173 | backlog sweep                          | Opus 5.5, high              | —    | 54    | 4.2M       | 26k    | M    |
 | 2026-12-04 | Backlog sweep 14 and #172                                              | #173 | /simplify (4 subagents, 2 fix agents)  | Opus 5.5, high              | —    | 132   | 10.9M      | 74k    | L    |
 | 2026-12-04 | Backlog sweep 14                                                       | #173 | /code-review (1 subagent) and fixes    | Opus 5.5, high              | —    | 78    | 9.7M       | 49k    | L    |
+| 2026-12-08 | Auto-scroll held while a gloss is pinned or words are selected         | #176 | initial pass                           | Opus 5.5, high              | —    | 64    | 6.2M       | 54k    | L    |
 
 ## Post-mortem log
 
