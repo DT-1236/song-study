@@ -76,6 +76,11 @@ checks) goes in `frontend/browser/checks/` and is committed with the change.
 A one-off can live in the session's scratchpad and import the harness by its
 absolute path.
 
+`frontend/browser/walkthrough/` is built on the harness too: it captures a
+screenshot of every screen for the click-through walkthroughs (its
+README.md). A script that needs Brave but not the app's servers, such as
+the walkthrough's build and test, gets it from `launchBrowser()`.
+
 `check(name, body)` calls `body(h)` with:
 
 |                                                  |                                                                                                                                                                                                                                                                                                      |

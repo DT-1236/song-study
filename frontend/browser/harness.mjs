@@ -322,6 +322,17 @@ class Harness {
   }
 }
 
+// A fresh headless Brave, for a script that needs the browser but not the
+// app's servers (the walkthrough's build and test). Exits like a check that
+// can't run when Brave is missing.
+export async function launchBrowser() {
+  if (!existsSync(BRAVE)) die(`no browser at ${BRAVE}; set BRAVE_PATH`)
+  return chromium.launch({
+    executablePath: BRAVE,
+    args: ['--autoplay-policy=no-user-gesture-required'],
+  })
+}
+
 // Runs `body(h)` against a fresh headless Brave, prints a PASS/FAIL line per
 // expectation and a summary, and exits non-zero if anything failed. A check
 // still running after BROWSER_CHECK_TIMEOUT seconds (default 100) is stopped
@@ -342,10 +353,7 @@ export async function check(name, body) {
     process.exit(1)
   }, CHECK_TIMEOUT)
   try {
-    h.browser = await chromium.launch({
-      executablePath: BRAVE,
-      args: ['--autoplay-policy=no-user-gesture-required'],
-    })
+    h.browser = await launchBrowser()
     await body(h)
   } catch (error) {
     h.fail(`threw at "${h.currentStep}": ${firstLine(error)}`)
