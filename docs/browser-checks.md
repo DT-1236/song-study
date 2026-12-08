@@ -76,6 +76,10 @@ checks) goes in `frontend/browser/checks/` and is committed with the change.
 A one-off can live in the session's scratchpad and import the harness by its
 absolute path.
 
+A script that needs Brave but not the app's servers gets it from
+`launchBrowser()`. The click-through walkthroughs, which are kept outside
+this repo, use it for their build and test.
+
 `check(name, body)` calls `body(h)` with:
 
 |                                                  |                                                                                                                                                                                                                                                                                                      |
