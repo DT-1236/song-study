@@ -8,6 +8,11 @@ export function useAutoScroll() {
   return usePersistentState('autoScroll', true)
 }
 
+// What holds the lyrics still while auto-scroll is on: a pinned gloss (or a
+// touch held on a token, which may pin one), or a selection of tokens, which
+// the reader is reading.
+export type AutoScrollHold = 'pin' | 'selection' | null
+
 // Scrolls the line being sung, `playingLine`, back on screen inside `boxRef`
 // when it moves off it, as little as possible, while `autoScroll` is on and
 // the video is `playing`: paused, the page stays where the reader put it.

@@ -793,6 +793,31 @@ li.grammar-legend-item {
   color: var(--accent);
 }
 
+/* On, but held still by a pinned gloss or a selection: dimmed, with a badge
+   on its top right corner saying which. */
+.player-autoscroll-toggle {
+  position: relative;
+}
+
+.player-autoscroll-toggle.held {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: color-mix(in srgb, var(--accent) 45%, var(--text-muted));
+}
+
+.autoscroll-hold-badge {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background-color: var(--bg-elevated);
+  color: var(--accent);
+}
+
 /* Keys are no use without a keyboard. */
 @media (hover: none) {
   .player-controls kbd {

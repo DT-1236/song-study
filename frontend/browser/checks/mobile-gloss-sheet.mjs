@@ -3,6 +3,7 @@
 // a preview but not a pin; and the gloss opens as a sheet at the bottom of
 // the screen.
 import {
+  afterEffects,
   center,
   check,
   finger,
@@ -106,10 +107,7 @@ await check('mobile-gloss-sheet', async (h) => {
   await tokenized(page)
   await playerReady(page)
   await page.waitForSelector('.lyrics-box .playing')
-  // Effects run before the next frame.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
-  )
+  await afterEffects(page)
   h.expect(
     (await scrollTop(page)) === parked,
     'paused, the first line marked sung on load is not scrolled to',
@@ -418,8 +416,22 @@ await check('mobile-gloss-sheet', async (h) => {
   )
   await page.locator('.gloss-popup .gloss-close').tap()
   await holdOn(await token(page, '蜘蛛', 2))
-  // The pin's own scroll into view, then the line being sung moving on.
+  // After the pin's own scroll into view.
+  await afterEffects(page)
   top = await scrollTop(page)
+  // Marks the first token of the line being sung, and waits until the next
+  // line's is first. React never sets this attribute, so it stays put.
+  await page.$eval('.token.playing', (el) => (el.dataset.sung = ''))
+  await page.waitForFunction(
+    () => !document.querySelector('.token.playing')?.hasAttribute('data-sung'),
+    null,
+    { timeout: 5_000, polling: 100 },
+  )
+  h.expect(
+    (await isPinned(page)) && (await scrollTop(page)) === top,
+    'with a gloss pinned, the lyrics stay still as the line being sung moves on',
+  )
+  await page.locator('.gloss-popup .gloss-close').tap()
   await scrolledFrom(page, top)
   // Its first token: auto-scroll keeps where the line starts in view, even
   // when it wraps.
@@ -428,9 +440,8 @@ await check('mobile-gloss-sheet', async (h) => {
     (el) => el.getBoundingClientRect().bottom,
   )
   h.expect(
-    (await isPinned(page)) &&
-      playing <= (await rect(page, '.gloss-popup')).top + 0.5,
-    'with a gloss pinned, the line being sung stays above the sheet',
+    playing <= (await rect(page, '.player-controls')).top + 0.5,
+    'once the gloss is closed, the line being sung scrolls back into view',
     JSON.stringify({ playing }),
   )
   await page.locator('.player-controls button[aria-label="Pause"]').tap()

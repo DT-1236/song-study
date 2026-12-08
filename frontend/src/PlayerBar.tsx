@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, RefObject } from 'react'
+import { PinIconPaths, StrokeIcon, TapIconPaths } from './icons'
 import { PlayIcon } from './LinePlayButton'
 import { useHeightProperty } from './useHeightProperty'
 import { usePlayerShortcuts, useSeekSeconds } from './usePlayerShortcuts'
 import type { PlayerShortcut } from './usePlayerShortcuts'
 import { useTransient } from './useTransient'
 import { useStickyVideo } from './useStickyVideo'
+import type { AutoScrollHold } from './useAutoScroll'
 import { YouTubePlayer } from './YouTubePlayer'
 import type { YouTubePlayerHandle } from './YouTubePlayer'
 
@@ -121,22 +123,45 @@ export function PlayerBar({
   )
 }
 
-// Switches whether the line being sung is kept on screen.
+// What the Auto-scroll toggle says, and the icon on its badge, for each hold.
+const HOLD_BADGES: Record<
+  NonNullable<AutoScrollHold>,
+  { title: string; Icon: () => ReactNode }
+> = {
+  pin: { title: 'Paused while a gloss is pinned', Icon: PinIconPaths },
+  selection: { title: 'Paused while words are selected', Icon: TapIconPaths },
+}
+
+// Switches whether the line being sung is kept on screen. While it's on but
+// `hold` keeps the lyrics still, it's dimmed and badged with what holds
+// them, and still switches the setting.
 export function AutoScrollToggle({
   autoScroll,
+  hold = null,
   onChange,
 }: {
   autoScroll: boolean
+  hold?: AutoScrollHold
   onChange: (autoScroll: boolean) => void
 }) {
+  const badge = autoScroll && hold ? HOLD_BADGES[hold] : null
   return (
     <BarButton
-      className="player-autoscroll-toggle"
+      className={
+        badge ? 'player-autoscroll-toggle held' : 'player-autoscroll-toggle'
+      }
       aria-pressed={autoScroll}
-      title="Keep the line being sung on screen"
+      title={badge?.title ?? 'Keep the line being sung on screen'}
       onClick={() => onChange(!autoScroll)}
     >
       Auto-scroll
+      {badge && (
+        <span className="autoscroll-hold-badge">
+          <StrokeIcon size={12}>
+            <badge.Icon />
+          </StrokeIcon>
+        </span>
+      )}
     </BarButton>
   )
 }
