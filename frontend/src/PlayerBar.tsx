@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, RefObject } from 'react'
+import { PinIconPaths, TapIconPaths } from './icons'
 import { PlayIcon } from './LinePlayButton'
 import { useHeightProperty } from './useHeightProperty'
 import { usePlayerShortcuts, useSeekSeconds } from './usePlayerShortcuts'
 import type { PlayerShortcut } from './usePlayerShortcuts'
 import { useTransient } from './useTransient'
 import { useStickyVideo } from './useStickyVideo'
+import type { AutoScrollHold } from './useAutoScroll'
 import { YouTubePlayer } from './YouTubePlayer'
 import type { YouTubePlayerHandle } from './YouTubePlayer'
 
@@ -121,22 +123,51 @@ export function PlayerBar({
   )
 }
 
-// Switches whether the line being sung is kept on screen.
+// Switches whether the line being sung is kept on screen. While it's on but
+// `hold` keeps the lyrics still, it's dimmed and badged with what holds
+// them, and still switches the setting.
 export function AutoScrollToggle({
   autoScroll,
+  hold = null,
   onChange,
 }: {
   autoScroll: boolean
+  hold?: AutoScrollHold
   onChange: (autoScroll: boolean) => void
 }) {
+  const held = autoScroll && hold !== null
   return (
     <BarButton
-      className="player-autoscroll-toggle"
+      className={
+        held ? 'player-autoscroll-toggle held' : 'player-autoscroll-toggle'
+      }
       aria-pressed={autoScroll}
-      title="Keep the line being sung on screen"
+      title={
+        !held
+          ? 'Keep the line being sung on screen'
+          : hold === 'pin'
+            ? 'Paused while a gloss is pinned'
+            : 'Paused while words are selected'
+      }
       onClick={() => onChange(!autoScroll)}
     >
       Auto-scroll
+      {held && (
+        <span className="autoscroll-hold-badge" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="12"
+            height="12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {hold === 'pin' ? <PinIconPaths /> : <TapIconPaths />}
+          </svg>
+        </span>
+      )}
     </BarButton>
   )
 }
