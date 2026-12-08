@@ -52,7 +52,7 @@ import type {
   WordOption,
 } from './api'
 import { ConfirmDialog } from './ConfirmDialog'
-import { PinIconPaths } from './icons'
+import { PinIconPaths, StrokeIcon } from './icons'
 import { LinePlayButton } from './LinePlayButton'
 import { LrclibMatches } from './LrclibMatches'
 import type { LrclibSong } from './LrclibMatches'
@@ -654,19 +654,7 @@ function IconToggle({
       disabled={disabled}
       onClick={onClick}
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="14"
-        height="14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      <StrokeIcon size={14}>{children}</StrokeIcon>
     </button>
   )
 }
@@ -1396,19 +1384,9 @@ function mouseOnly(handler: () => void) {
 function PinnedMarker() {
   return (
     <span className="gloss-pinned">
-      <svg
-        viewBox="0 0 24 24"
-        width="12"
-        height="12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
+      <StrokeIcon size={12}>
         <PinIconPaths />
-      </svg>
+      </StrokeIcon>
       Pinned
     </span>
   )

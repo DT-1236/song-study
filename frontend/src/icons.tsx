@@ -1,5 +1,33 @@
-// SVG paths for icons drawn on a 24×24 viewBox with a 2px round stroke and
-// no fill. The caller supplies the <svg> element.
+import type { ReactNode } from 'react'
+
+// An icon `size` pixels square, drawn by the paths in `children` on a 24×24
+// viewBox with a 2px round stroke and no fill. Hidden from screen readers:
+// the text beside it or its control's label says what it means.
+export function StrokeIcon({
+  size,
+  children,
+}: {
+  size: number
+  children: ReactNode
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
+
+// The paths of each icon, for StrokeIcon.
 
 export function PinIconPaths() {
   return (

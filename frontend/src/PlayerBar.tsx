@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, RefObject } from 'react'
-import { PinIconPaths, TapIconPaths } from './icons'
+import { PinIconPaths, StrokeIcon, TapIconPaths } from './icons'
 import { PlayIcon } from './LinePlayButton'
 import { useHeightProperty } from './useHeightProperty'
 import { usePlayerShortcuts, useSeekSeconds } from './usePlayerShortcuts'
@@ -123,6 +123,15 @@ export function PlayerBar({
   )
 }
 
+// What the Auto-scroll toggle says, and the icon on its badge, for each hold.
+const HOLD_BADGES: Record<
+  NonNullable<AutoScrollHold>,
+  { title: string; Icon: () => ReactNode }
+> = {
+  pin: { title: 'Paused while a gloss is pinned', Icon: PinIconPaths },
+  selection: { title: 'Paused while words are selected', Icon: TapIconPaths },
+}
+
 // Switches whether the line being sung is kept on screen. While it's on but
 // `hold` keeps the lyrics still, it's dimmed and badged with what holds
 // them, and still switches the setting.
@@ -135,37 +144,22 @@ export function AutoScrollToggle({
   hold?: AutoScrollHold
   onChange: (autoScroll: boolean) => void
 }) {
-  const held = autoScroll && hold !== null
+  const badge = autoScroll && hold ? HOLD_BADGES[hold] : null
   return (
     <BarButton
       className={
-        held ? 'player-autoscroll-toggle held' : 'player-autoscroll-toggle'
+        badge ? 'player-autoscroll-toggle held' : 'player-autoscroll-toggle'
       }
       aria-pressed={autoScroll}
-      title={
-        !held
-          ? 'Keep the line being sung on screen'
-          : hold === 'pin'
-            ? 'Paused while a gloss is pinned'
-            : 'Paused while words are selected'
-      }
+      title={badge?.title ?? 'Keep the line being sung on screen'}
       onClick={() => onChange(!autoScroll)}
     >
       Auto-scroll
-      {held && (
-        <span className="autoscroll-hold-badge" aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            {hold === 'pin' ? <PinIconPaths /> : <TapIconPaths />}
-          </svg>
+      {badge && (
+        <span className="autoscroll-hold-badge">
+          <StrokeIcon size={12}>
+            <badge.Icon />
+          </StrokeIcon>
         </span>
       )}
     </BarButton>

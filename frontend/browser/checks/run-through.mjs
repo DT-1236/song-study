@@ -1,6 +1,6 @@
 // The run-through page's Start, pressed before the player is ready: the
 // song starts from its first line once the player has loaded.
-import { check, DESKTOP, videoFrame } from '../harness.mjs'
+import { check, DESKTOP, playedPast } from '../harness.mjs'
 
 await check('run-through', async (h) => {
   const id = await h.videoDocument()
@@ -17,11 +17,6 @@ await check('run-through', async (h) => {
     'Start is enabled at once, and starting hides it',
   )
 
-  const frame = await videoFrame(page)
-  await frame.waitForFunction(
-    (from) => document.querySelector('video').currentTime > from,
-    first.start,
-    { timeout: 20_000, polling: 250 },
-  )
+  await playedPast(page, first.start, 20_000)
   h.expect(true, `the video plays from the first line, past ${first.start}s`)
 })

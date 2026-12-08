@@ -3,6 +3,7 @@
 // a preview but not a pin; and the gloss opens as a sheet at the bottom of
 // the screen.
 import {
+  afterEffects,
   center,
   check,
   finger,
@@ -106,10 +107,7 @@ await check('mobile-gloss-sheet', async (h) => {
   await tokenized(page)
   await playerReady(page)
   await page.waitForSelector('.lyrics-box .playing')
-  // Effects run before the next frame.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
-  )
+  await afterEffects(page)
   h.expect(
     (await scrollTop(page)) === parked,
     'paused, the first line marked sung on load is not scrolled to',
@@ -418,10 +416,8 @@ await check('mobile-gloss-sheet', async (h) => {
   )
   await page.locator('.gloss-popup .gloss-close').tap()
   await holdOn(await token(page, '蜘蛛', 2))
-  // After the pin's own scroll into view, which is in an effect.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
-  )
+  // After the pin's own scroll into view.
+  await afterEffects(page)
   top = await scrollTop(page)
   // Marks the first token of the line being sung, and waits until the next
   // line's is first. React never sets this attribute, so it stays put.
