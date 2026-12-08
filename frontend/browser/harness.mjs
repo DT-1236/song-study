@@ -323,8 +323,8 @@ class Harness {
 }
 
 // A fresh headless Brave, for a script that needs the browser but not the
-// app's servers (the walkthrough's build and test). Exits like a check that
-// can't run when Brave is missing.
+// app's servers, such as the click-through walkthrough's build and test.
+// Exits like a check that can't run when Brave is missing.
 export async function launchBrowser() {
   if (!existsSync(BRAVE)) die(`no browser at ${BRAVE}; set BRAVE_PATH`)
   return chromium.launch({
