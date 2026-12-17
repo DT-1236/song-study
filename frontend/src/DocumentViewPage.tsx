@@ -52,6 +52,7 @@ import type {
   WordOption,
 } from './api'
 import { ConfirmDialog } from './ConfirmDialog'
+import { PinIconPaths, StrokeIcon } from './icons'
 import { LinePlayButton } from './LinePlayButton'
 import { LrclibMatches } from './LrclibMatches'
 import type { LrclibSong } from './LrclibMatches'
@@ -60,6 +61,7 @@ import { PosTermRuby, getPosInfo } from './PosLegend'
 import { SenseList } from './SenseList'
 import { SyncedLyrics } from './SyncedLyrics'
 import { useAutoScroll, useScrollPlayingIntoView } from './useAutoScroll'
+import type { AutoScrollHold } from './useAutoScroll'
 import { useTabs } from './TabsContext'
 import { formatTimestamp, linesOf, timingsFromStarts } from './timing'
 import type { LyricsLine } from './timing'
@@ -652,19 +654,7 @@ function IconToggle({
       disabled={disabled}
       onClick={onClick}
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="14"
-        height="14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      <StrokeIcon size={14}>{children}</StrokeIcon>
     </button>
   )
 }
@@ -1389,33 +1379,14 @@ function mouseOnly(handler: () => void) {
   }
 }
 
-function PinIconPaths() {
-  return (
-    <>
-      <path d="M12 17v5" />
-      <path d="M9 3h6l-1 7 3 3v2H7v-2l3-3z" />
-    </>
-  )
-}
-
 // Says the gloss was pinned (by a click, or by holding a word) rather than
 // just hovered or previewed.
 function PinnedMarker() {
   return (
     <span className="gloss-pinned">
-      <svg
-        viewBox="0 0 24 24"
-        width="12"
-        height="12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
+      <StrokeIcon size={12}>
         <PinIconPaths />
-      </svg>
+      </StrokeIcon>
       Pinned
     </span>
   )
@@ -1870,6 +1841,9 @@ const TokenSpan = memo(function TokenSpan({
 const LONG_PRESS_MS = 500
 // How far a held touch can move and still count as held in place.
 const PRESS_SLOP_PX = 10
+// How long a tap holds auto-scroll after the finger lifts, if the click the
+// tap sends never comes. Generous, for a slow phone's late click.
+const CLICK_WAIT_MS = 1000
 
 const TokenizedText = memo(function TokenizedText({
   tokens,
@@ -1882,6 +1856,7 @@ const TokenizedText = memo(function TokenizedText({
   autoScroll,
   playing,
   onPlayLine,
+  onAutoScrollHoldChange,
 }: {
   tokens: Token[]
   // The words each token is part of that the user can add to their cards,
@@ -1898,10 +1873,17 @@ const TokenizedText = memo(function TokenizedText({
   // Whether the line being sung is kept on screen, while `playing`.
   autoScroll: boolean
   playing: boolean
+  // Called with what holds the lyrics still in place of auto-scroll, each
+  // time that changes, and with null once these lyrics are gone.
+  onAutoScrollHoldChange: (hold: AutoScrollHold) => void
 }) {
   // On touch, a tapped token's preview is hoveredId too.
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [pinnedId, setPinnedId] = useState<number | null>(null)
+  // Whether a touch is held on a token, which pins its gloss if held long
+  // enough. It holds auto-scroll as a pin does, but isn't shown as one: most
+  // presses are taps or swipes.
+  const pressingRef = useRef(false)
   const [, setHeldToPin] = usePersistentState('heldToPin', false)
   // Positions of the tokens shift-clicked together, ascending, to decide for
   // (or, later, group) at once. They stay valid while this is mounted:
@@ -1928,8 +1910,26 @@ const TokenizedText = memo(function TokenizedText({
     }
   }, [tokens])
 
+  // A pinned gloss or a selection is being read, so auto-scroll waits until
+  // it's gone rather than moving the tokens it's about out from under it.
+  const autoScrollHold: AutoScrollHold =
+    selected.length > 0 ? 'selection' : pinnedId !== null ? 'pin' : null
+  useEffect(() => {
+    onAutoScrollHoldChange(autoScrollHold)
+    return () => onAutoScrollHoldChange(null)
+  }, [autoScrollHold, onAutoScrollHoldChange])
+
   const boxRef = useRef<HTMLDivElement>(null)
-  useScrollPlayingIntoView(boxRef, playingLine, autoScroll, playing)
+  // Once the hold ends, this scrolls straight back to the line being sung.
+  // A press's end doesn't: a swipe is the reader scrolling, and a tap scrolls
+  // back from its click (see handleClick).
+  const scrollToPlaying = useScrollPlayingIntoView(
+    boxRef,
+    playingLine,
+    autoScroll && autoScrollHold === null,
+    playing,
+    pressingRef,
+  )
 
   const sheet = useMediaQuery(NO_HOVER)
 
@@ -2044,11 +2044,26 @@ const TokenizedText = memo(function TokenizedText({
   const swallowClickRef = useRef(false)
   // Ends the press being held, if any.
   const endPressRef = useRef<(() => void) | null>(null)
+  // Set while a tap's hold on auto-scroll waits for the tap's click. It ends
+  // there, not as the finger lifts: scrolling to the line being sung first
+  // would move another word under the finger for the click to land on.
+  const tapHoldTimeoutRef = useRef<number | null>(null)
+
+  // Ends a tap's hold on auto-scroll, if one is waiting.
+  function endTapHold() {
+    if (tapHoldTimeoutRef.current === null) return
+    window.clearTimeout(tapHoldTimeoutRef.current)
+    tapHoldTimeoutRef.current = null
+    pressingRef.current = false
+  }
 
   useEffect(() => {
     return () => {
       if (hoverLeaveTimeoutRef.current !== null) {
         window.clearTimeout(hoverLeaveTimeoutRef.current)
+      }
+      if (tapHoldTimeoutRef.current !== null) {
+        window.clearTimeout(tapHoldTimeoutRef.current)
       }
       endPressRef.current?.()
     }
@@ -2069,6 +2084,7 @@ const TokenizedText = memo(function TokenizedText({
     )
       return
     endPressRef.current?.()
+    endTapHold()
     const id = tokens[index].id
     const { pointerId, clientX, clientY } = event
     const pressedElements = tokenGroupElements(
@@ -2076,6 +2092,7 @@ const TokenizedText = memo(function TokenizedText({
       index,
       event.currentTarget,
     )
+    pressingRef.current = true
     const timer = window.setTimeout(() => {
       endPress()
       swallowClickRef.current = true
@@ -2129,8 +2146,11 @@ const TokenizedText = memo(function TokenizedText({
         window.removeEventListener('pointermove', handleMove)
       }
     }
+    // A tap: its hold lasts until its click (see tapHoldTimeoutRef).
     const handleUp = (e: PointerEvent) => {
-      if (e.pointerId === pointerId) endPress()
+      if (e.pointerId !== pointerId) return
+      stopListening()
+      tapHoldTimeoutRef.current = window.setTimeout(endTapHold, CLICK_WAIT_MS)
     }
     // The browser took the touch over to scroll: a swipe, which closes a
     // preview as one starting anywhere else does.
@@ -2140,10 +2160,14 @@ const TokenizedText = memo(function TokenizedText({
       setHoveredId(null)
     }
     const listening = new AbortController()
-    function endPress() {
+    function stopListening() {
       stopCountdown()
       listening.abort()
       endPressRef.current = null
+    }
+    function endPress() {
+      stopListening()
+      pressingRef.current = false
     }
     const { signal } = listening
     window.addEventListener('pointermove', handleMove, { signal })
@@ -2199,6 +2223,14 @@ const TokenizedText = memo(function TokenizedText({
 
   function handleClick(index: number, event: React.MouseEvent<HTMLElement>) {
     event.stopPropagation()
+    // A tap lets go as an unpin does, back to the line being sung. That
+    // comes before the preview this opens scrolls its own word into view,
+    // which waits a render, for the preview's element. Under a pin or a
+    // selection, the hold ending (if this ends it) scrolls back instead.
+    if (tapHoldTimeoutRef.current !== null) {
+      endTapHold()
+      if (autoScroll && playing && autoScrollHold === null) scrollToPlaying()
+    }
     if (event.shiftKey) {
       setPinnedId(null)
       toggleSelected(index, event.currentTarget)
@@ -2253,15 +2285,26 @@ const TokenizedText = memo(function TokenizedText({
   // selection panel, which stop their own clicks — closes the pinned popup
   // and ends the selection. Not a tap: Android sends a click for a tap on
   // blank space and iOS doesn't, so on touch a pin closes only on purpose.
+  // Not the Auto-scroll toggle either, which is switched while a pin or a
+  // selection holds the lyrics still, and badged with which one it is. Nor
+  // the Pause button: the pin stays to be read, and keeps auto-scroll from
+  // scrolling before the player reports the pause.
+  const playingRef = useLatest(playing)
   useEffect(() => {
-    function dismiss() {
-      if (pointerTypeRef.current !== 'mouse') return
+    function dismiss(event: MouseEvent) {
+      const target = event.target instanceof Element ? event.target : null
+      if (
+        pointerTypeRef.current !== 'mouse' ||
+        target?.closest('.player-autoscroll-toggle') ||
+        (target?.closest('.player-play-toggle') && playingRef.current)
+      )
+        return
       setPinnedId(null)
       setSelected([])
     }
     document.addEventListener('click', dismiss)
     return () => document.removeEventListener('click', dismiss)
-  }, [])
+  }, [playingRef])
 
   // Every press and click, before anything else sees them. A press records
   // its pointer for the click that may follow, and on touch, one anywhere
@@ -3087,6 +3130,8 @@ export function DocumentViewPage() {
   const hasVideo = Boolean(doc?.youtube_video_id)
   // Whether the line being sung is kept on screen. Shared by every document.
   const [autoScroll, setAutoScroll] = useAutoScroll()
+  // What holds the lyrics still in place of auto-scroll, as the toggle shows.
+  const [autoScrollHold, setAutoScrollHold] = useState<AutoScrollHold>(null)
   // As the player bar's play button shows it.
   const [playing, setPlaying] = useState(false)
   // What's highlighted: a chosen LRCLIB track's timings, while previewing
@@ -3411,6 +3456,7 @@ export function DocumentViewPage() {
               autoScroll={autoScroll}
               playing={playing}
               onPlayLine={handlePlayLine}
+              onAutoScrollHoldChange={setAutoScrollHold}
             />
           ) : (
             // A previewed LRCLIB track; or until the tokens are ready, or if
@@ -3443,6 +3489,7 @@ export function DocumentViewPage() {
             lineTimings && (
               <AutoScrollToggle
                 autoScroll={autoScroll}
+                hold={autoScrollHold}
                 onChange={setAutoScroll}
               />
             )

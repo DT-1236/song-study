@@ -6,11 +6,11 @@ import {
   check,
   DESKTOP,
   PHONE,
+  playedPast,
   playerReady,
   sidewaysOverflow,
   smallTapTargets,
   tapOrClick,
-  videoFrame,
   videoTime,
   tokenized,
 } from '../harness.mjs'
@@ -18,16 +18,6 @@ import {
 await check('player-bar', async (h) => {
   const path = `/documents/${await h.videoDocument()}`
 
-  // Waits until the video has played past `seconds`.
-  const playedPast = async (page, seconds) => {
-    const frame = await videoFrame(page)
-    await frame.waitForFunction(
-      (s) => document.querySelector('video').currentTime > s,
-      seconds,
-      // Not on animation frames, the default: a hidden frame gets none.
-      { timeout: 15_000, polling: 250 },
-    )
-  }
   const button = (page, label) =>
     page.locator(`.player-controls button[aria-label="${label}"]`)
   const isPressed = (page, label) =>

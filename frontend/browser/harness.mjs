@@ -383,6 +383,14 @@ export async function settle(page) {
   )
 }
 
+// Waits until the effects of the last render have run: React runs them
+// before the next frame.
+export function afterEffects(page) {
+  return page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
+  )
+}
+
 // Whether `selector` matches an element that's rendered with a size and at
 // least partly inside the viewport.
 export function isShown(page, selector) {
@@ -542,6 +550,17 @@ export async function videoFrame(page, timeout = 20_000) {
   const frame = await iframe.contentFrame()
   await frame.waitForSelector('video', { state: 'attached', timeout })
   return frame
+}
+
+// Waits until the video has played past `seconds`.
+export async function playedPast(page, seconds, timeout = 15_000) {
+  const frame = await videoFrame(page)
+  await frame.waitForFunction(
+    (s) => document.querySelector('video').currentTime > s,
+    seconds,
+    // Not on animation frames, the default: a hidden frame gets none.
+    { timeout, polling: 250 },
+  )
 }
 
 // The video's playback position in seconds.
