@@ -190,6 +190,7 @@ One bucket over is normal variance and needs no post-mortem.
 | 2026-12-08 | Auto-scroll held while a gloss is pinned or words are selected         | #176 | initial pass                                         | Opus 5.5, high              | —    | 64    | 6.2M       | 54k    | L    |
 | 2026-12-08 | Auto-scroll held while a gloss is pinned or words are selected         | #176 | follow-up: a tap's end snaps back                    | Opus 5.5, high              | —    | 21    | 3.4M       | 24k    | M    |
 | 2026-12-08 | Auto-scroll held while a gloss is pinned or words are selected         | #176 | /simplify (4 subagents, /code-review fork alongside) | Opus 5.5, high              | —    | 54    | 5.1M       | 50k    | L    |
+| 2026-12-17 | Auto-scroll held while a gloss is pinned or words are selected         | #176 | /code-review fixes                                   | Opus 5.5, high              | —    | 16    | 4.0M       | 27k    | M    |
 
 ## Post-mortem log
 

@@ -1842,8 +1842,8 @@ const LONG_PRESS_MS = 500
 // How far a held touch can move and still count as held in place.
 const PRESS_SLOP_PX = 10
 // How long a tap holds auto-scroll after the finger lifts, if the click the
-// tap sends never comes.
-const CLICK_WAIT_MS = 300
+// tap sends never comes. Generous, for a slow phone's late click.
+const CLICK_WAIT_MS = 1000
 
 const TokenizedText = memo(function TokenizedText({
   tokens,
@@ -1881,8 +1881,9 @@ const TokenizedText = memo(function TokenizedText({
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [pinnedId, setPinnedId] = useState<number | null>(null)
   // Whether a touch is held on a token, which pins its gloss if held long
-  // enough.
-  const [pressing, setPressing] = useState(false)
+  // enough. It holds auto-scroll as a pin does, but isn't shown as one: most
+  // presses are taps or swipes.
+  const pressingRef = useRef(false)
   const [, setHeldToPin] = usePersistentState('heldToPin', false)
   // Positions of the tokens shift-clicked together, ascending, to decide for
   // (or, later, group) at once. They stay valid while this is mounted:
@@ -1910,27 +1911,24 @@ const TokenizedText = memo(function TokenizedText({
   }, [tokens])
 
   // A pinned gloss or a selection is being read, so auto-scroll waits until
-  // it's gone rather than moving the tokens it's about out from under it. A
-  // press that may pin counts as a pin, so the token stays under the finger.
+  // it's gone rather than moving the tokens it's about out from under it.
   const autoScrollHold: AutoScrollHold =
-    selected.length > 0
-      ? 'selection'
-      : pinnedId !== null || pressing
-        ? 'pin'
-        : null
+    selected.length > 0 ? 'selection' : pinnedId !== null ? 'pin' : null
   useEffect(() => {
     onAutoScrollHoldChange(autoScrollHold)
     return () => onAutoScrollHoldChange(null)
   }, [autoScrollHold, onAutoScrollHoldChange])
 
   const boxRef = useRef<HTMLDivElement>(null)
-  // Once the hold ends (a press too, pinned or not), this scrolls straight
-  // back to the line being sung.
-  useScrollPlayingIntoView(
+  // Once the hold ends, this scrolls straight back to the line being sung.
+  // A press's end doesn't: a swipe is the reader scrolling, and a tap scrolls
+  // back from its click (see handleClick).
+  const scrollToPlaying = useScrollPlayingIntoView(
     boxRef,
     playingLine,
     autoScroll && autoScrollHold === null,
     playing,
+    pressingRef,
   )
 
   const sheet = useMediaQuery(NO_HOVER)
@@ -2056,7 +2054,7 @@ const TokenizedText = memo(function TokenizedText({
     if (tapHoldTimeoutRef.current === null) return
     window.clearTimeout(tapHoldTimeoutRef.current)
     tapHoldTimeoutRef.current = null
-    setPressing(false)
+    pressingRef.current = false
   }
 
   useEffect(() => {
@@ -2094,7 +2092,7 @@ const TokenizedText = memo(function TokenizedText({
       index,
       event.currentTarget,
     )
-    setPressing(true)
+    pressingRef.current = true
     const timer = window.setTimeout(() => {
       endPress()
       swallowClickRef.current = true
@@ -2169,7 +2167,7 @@ const TokenizedText = memo(function TokenizedText({
     }
     function endPress() {
       stopListening()
-      setPressing(false)
+      pressingRef.current = false
     }
     const { signal } = listening
     window.addEventListener('pointermove', handleMove, { signal })
@@ -2225,10 +2223,14 @@ const TokenizedText = memo(function TokenizedText({
 
   function handleClick(index: number, event: React.MouseEvent<HTMLElement>) {
     event.stopPropagation()
-    // The snap back to the line being sung this lets through still comes
-    // before the preview this opens scrolls its own word into view: that
-    // waits a render, for the preview's element.
-    endTapHold()
+    // A tap lets go as an unpin does, back to the line being sung. That
+    // comes before the preview this opens scrolls its own word into view,
+    // which waits a render, for the preview's element. Under a pin or a
+    // selection, the hold ending (if this ends it) scrolls back instead.
+    if (tapHoldTimeoutRef.current !== null) {
+      endTapHold()
+      if (autoScroll && playing && autoScrollHold === null) scrollToPlaying()
+    }
     if (event.shiftKey) {
       setPinnedId(null)
       toggleSelected(index, event.currentTarget)
@@ -2284,13 +2286,17 @@ const TokenizedText = memo(function TokenizedText({
   // and ends the selection. Not a tap: Android sends a click for a tap on
   // blank space and iOS doesn't, so on touch a pin closes only on purpose.
   // Not the Auto-scroll toggle either, which is switched while a pin or a
-  // selection holds the lyrics still, and badged with which one it is.
+  // selection holds the lyrics still, and badged with which one it is. Nor
+  // the Pause button: the pin stays to be read, and keeps auto-scroll from
+  // scrolling before the player reports the pause.
+  const playingRef = useLatest(playing)
   useEffect(() => {
     function dismiss(event: MouseEvent) {
+      const target = event.target instanceof Element ? event.target : null
       if (
         pointerTypeRef.current !== 'mouse' ||
-        (event.target instanceof Element &&
-          event.target.closest('.player-autoscroll-toggle'))
+        target?.closest('.player-autoscroll-toggle') ||
+        (target?.closest('.player-play-toggle') && playingRef.current)
       )
         return
       setPinnedId(null)
@@ -2298,7 +2304,7 @@ const TokenizedText = memo(function TokenizedText({
     }
     document.addEventListener('click', dismiss)
     return () => document.removeEventListener('click', dismiss)
-  }, [])
+  }, [playingRef])
 
   // Every press and click, before anything else sees them. A press records
   // its pointer for the click that may follow, and on touch, one anywhere

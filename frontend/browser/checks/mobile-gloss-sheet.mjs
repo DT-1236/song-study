@@ -421,6 +421,8 @@ await check('mobile-gloss-sheet', async (h) => {
   top = await scrollTop(page)
   // Marks the first token of the line being sung, and waits until the next
   // line's is first. React never sets this attribute, so it stays put.
+  // A blank line between timed lines leaves no token marked for a moment.
+  await page.waitForSelector('.token.playing')
   await page.$eval('.token.playing', (el) => (el.dataset.sung = ''))
   await page.waitForFunction(
     () => !document.querySelector('.token.playing')?.hasAttribute('data-sung'),

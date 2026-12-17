@@ -83,7 +83,7 @@ export function PlayerBar({
             ‹‹ {seekSeconds}s
           </KeyButton>
           <KeyButton
-            className="seek-button"
+            className="seek-button player-play-toggle"
             label={playing ? 'Pause' : 'Play'}
             keyName="Space"
             pressed={pressed === 'play'}

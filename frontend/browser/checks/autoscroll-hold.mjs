@@ -1,8 +1,9 @@
 // A pinned gloss or a selection holds the lyrics still while the song plays:
 // the Auto-scroll toggle is dimmed and badged with which one, still switches
 // the setting, and once the gloss is unpinned the lyrics scroll straight
-// back to the line being sung. On touch, a press holds them from its start,
-// and its end scrolls back as an unpin does.
+// back to the line being sung. A click on Pause keeps the pin. On touch, a
+// press holds them from its start, a tap's end scrolls back as an unpin
+// does, and a swipe's doesn't.
 import {
   afterEffects,
   center,
@@ -16,6 +17,9 @@ import {
   token,
   tokenized,
 } from '../harness.mjs'
+
+// LONG_PRESS_MS in DocumentViewPage.
+const LONG_PRESS_MS = 500
 
 // The Auto-scroll toggle on `page`, its hold badge, and what it shows.
 const toggleOf = (page) => page.locator('.player-autoscroll-toggle')
@@ -36,6 +40,20 @@ const playingLineInView = () => {
   const bar = document.querySelector('.player-controls').getBoundingClientRect()
   return r.top >= 0 && r.bottom <= bar.top + 1
 }
+// Starts counting auto-scroll's scrolls to the line being sung on `page`.
+const countScrollsToLine = (page) =>
+  page.evaluate(() => {
+    window.scrollsToLine = 0
+    if (window.countingScrolls) return
+    window.countingScrolls = true
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (...args) {
+      if (this === document.querySelector('.lyrics-box .playing'))
+        window.scrollsToLine += 1
+      return scrollIntoView.apply(this, args)
+    }
+  })
+const scrollsToLine = (page) => page.evaluate(() => window.scrollsToLine)
 // Scrolls the lyrics on `page` to their end.
 const scrollToEnd = (page) =>
   page.$eval('.content', (el) => (el.scrollTop = el.scrollHeight))
@@ -102,6 +120,8 @@ await check('autoscroll-hold', async (h) => {
   await page.waitForSelector('.gloss-pinned')
   const scrollTop = () =>
     page.$eval('.content', (el) => Math.round(el.scrollTop))
+  // After the pin's own effects, which may scroll.
+  await afterEffects(page)
   const before = await scrollTop()
   await page.keyboard.press('Space')
   await playedPast(page, 1.5)
@@ -125,6 +145,42 @@ await check('autoscroll-hold', async (h) => {
   await badge.waitFor({ state: 'detached' })
   s = await state()
   h.expect(!s.held && !s.badge, 'the badge goes', JSON.stringify(s))
+
+  h.step('pause while pinned')
+  const playToggle = page.locator('.player-play-toggle')
+  await scrollToEnd(page)
+  // A word at the top of the screen, so its gloss doesn't cover the bar.
+  const topWord = page
+    .locator('.lyrics-box .token.has-gloss')
+    .nth(
+      await page.evaluate(() =>
+        [
+          ...document.querySelectorAll('.lyrics-box .token.has-gloss'),
+        ].findIndex((el) => el.getBoundingClientRect().top > 0),
+      ),
+    )
+  await topWord.click()
+  await page.waitForSelector('.gloss-pinned')
+  await afterEffects(page)
+  await countScrollsToLine(page)
+  await playToggle.click()
+  await page.waitForSelector('.player-play-toggle[aria-label="Play"]')
+  await afterEffects(page)
+  h.expect(
+    (await isShown(page, '.gloss-pinned')) && (await scrollsToLine(page)) === 0,
+    'a click on Pause keeps the pin, and nothing scrolls',
+  )
+
+  h.step('play while pinned')
+  await playToggle.click()
+  await page.waitForSelector('.player-play-toggle[aria-label="Pause"]')
+  await afterEffects(page)
+  h.expect(
+    !(await isShown(page, '.gloss-pinned')) &&
+      (await scrollsToLine(page)) > 0 &&
+      (await page.evaluate(playingLineInView)),
+    'a click on Play unpins, and the lyrics scroll back once it plays',
+  )
   await page.keyboard.press('Space')
 
   h.step('select words')
@@ -148,29 +204,47 @@ await check('autoscroll-hold', async (h) => {
     'the selection stays after the toggle is clicked',
   )
 
-  h.step('phone: a press holds from its start')
+  h.step('phone: a press shows the pin badge only once it pins')
   const phone = await h.open(`/documents/${id}`, PHONE)
   await tokenized(phone)
   await playerReady(phone)
   const phoneBadge = badgeOf(phone)
+  // Records whether the badge ever shows, however briefly.
+  const watchBadge = () =>
+    phone.evaluate(() => {
+      window.badgeShown = false
+      new MutationObserver(() => {
+        if (document.querySelector('.autoscroll-hold-badge'))
+          window.badgeShown = true
+      }).observe(document.querySelector('.player-autoscroll-toggle'), {
+        childList: true,
+        subtree: true,
+      })
+    })
   const f = await finger(phone)
   const at = await center(await token(phone, '蜘蛛'))
+  await watchBadge()
   await f.down(at.x, at.y)
-  await phoneBadge.waitFor({ timeout: 400 })
-  h.expect(
-    (await stateOf(phone)).title === 'Paused while a gloss is pinned',
-    'a touch held on a word badges the toggle with a pin before it pins',
-  )
   await f.up()
-  await phoneBadge.waitFor({ state: 'detached' })
+  await phone.waitForSelector('.gloss-popup')
+  await afterEffects(phone)
   h.expect(
-    (await isShown(phone, '.gloss-popup')) &&
-      (await phone
-        .locator('.gloss-pinned, .gloss-popup button[aria-label^="Pinned"]')
-        .count()) === 0,
-    'a tap opens a preview, and the badge goes',
+    !(await phone.evaluate(() => window.badgeShown)),
+    'a tap never shows the badge',
   )
   await phone.locator('.gloss-popup .gloss-close').tap()
+  await f.down(at.x, at.y)
+  await phoneBadge.waitFor({ timeout: LONG_PRESS_MS * 2 })
+  h.expect(
+    (await phone
+      .locator('.gloss-pinned, .gloss-popup button[aria-label^="Pinned"]')
+      .count()) === 1 &&
+      (await stateOf(phone)).title === 'Paused while a gloss is pinned',
+    'a hold shows the pin badge once it pins',
+  )
+  await f.up()
+  await phone.locator('.gloss-popup .gloss-close').tap()
+  await phoneBadge.waitFor({ state: 'detached' })
 
   h.step('phone: a tap while playing scrolls to the line, then the word')
   await phone.locator('.player-controls button[aria-label="Play"]').tap()
@@ -220,6 +294,20 @@ await check('autoscroll-hold', async (h) => {
     wordBox.y >= 0 && wordBox.y + wordBox.height <= sheetTop + 0.5,
     'the tapped word ends in view above the sheet',
     JSON.stringify({ wordBox, sheetTop }),
+  )
+
+  h.step('phone: a swipe from a word while playing does not scroll back')
+  await phone.locator('.gloss-popup .gloss-close').tap()
+  await scrollToEnd(phone)
+  await phone.evaluate(() => (window.scrolledTo = []))
+  const from = await center(
+    phone.locator('.lyrics-box .token.has-gloss').last(),
+  )
+  await f.swipe(from.x, from.y, 120)
+  await afterEffects(phone)
+  h.expect(
+    !(await phone.evaluate(() => window.scrolledTo.includes('line'))),
+    'the lyrics are not scrolled back to the line being sung',
   )
   await phone.locator('.player-controls button[aria-label="Pause"]').tap()
 })
