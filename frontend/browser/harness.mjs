@@ -581,9 +581,8 @@ export function openMoreOptions(page, scope) {
   return tapOrClick(page, scope.locator('.more-options > summary'))
 }
 
-// A finger on a touch page's screen, for gestures `tap()` can't make: a hold
-// (`hold`, or `down`, wait, `up`) or a swipe (`swipe`, or `down`, `move`s,
-// `up`).
+// A finger on a touch page's screen, for gestures `tap()` can't make: a swipe
+// (`swipe`, or `down`, `move`s, `up`) or a hold (`down`, wait, `up`).
 // Points are CSS px in the viewport. Sent as CDP touch events, which go
 // through the browser's own input handling: a swipe scrolls the page and
 // ends a press with `pointercancel`, as on a phone.
@@ -598,12 +597,6 @@ export async function finger(page) {
     down,
     move,
     up,
-    // Holds still at (x, y) for `ms`, then lifts.
-    async hold(x, y, ms) {
-      await down(x, y)
-      await page.waitForTimeout(ms)
-      await up()
-    },
     // Drags from (x, y) by dy in small steps, then lifts: a swipe of -dy
     // scrolls the page down by about dy.
     async swipe(x, y, dy, steps = 10) {

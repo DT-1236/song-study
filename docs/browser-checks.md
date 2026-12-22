@@ -104,7 +104,7 @@ effects have run), `tapOrClick` (`tap()` throws without touch), `openMoreOptions
 44×44), `smallInputFonts` (under 16px), `tokenized` (waits for the processed
 tokens), `token(page, surface, nth)`,
 `playerReady`, `videoFrame`, `videoTime`, `playedPast(page, seconds)` and `rotate`. For touch gestures `tap()` can't
-make, `finger(page)` gives `down`, `move`, `up`, `hold` and `swipe` through CDP
+make, `finger(page)` gives `down`, `move`, `up` and `swipe` through CDP
 touch events, which scroll the page and end a press in `pointercancel` as a
 phone does; `center(locator)` is where to put it.
 
@@ -204,9 +204,6 @@ BROWSER_WEB_PORT=5211`. The test database is shared, so don't run two
 - **A swipe can't scroll past the end.** A gloss sheet's room at the end of
   the lyrics goes as soon as a touch closes it, so a check that swipes
   near the end should swipe back toward the top.
-- **Chromium sends a click on releasing a long hold (about a second),** not
-  a shorter one. A check of what that click does has to hold well past the
-  app's own long press.
 - **The gloss stops its clicks' propagation,** so a listener on `window` or
   `document` in the bubbling phase never sees a click inside it. Listen in
   the capture phase and read `defaultPrevented` after dispatch (a

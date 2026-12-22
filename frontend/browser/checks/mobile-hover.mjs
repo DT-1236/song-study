@@ -1,7 +1,6 @@
 // Step 5a of docs/completed/mobile.md: hover only from a mouse, no sticky :hover on
-// touch, and the "Pinned" marker in a pinned gloss on every device. Since
-// step 5b a tap previews rather than pins; mobile-gloss-sheet checks the
-// rest of touch.
+// touch, and the "Pinned" marker in a pinned gloss on desktop. A tap on touch
+// pins too; mobile-gloss-sheet checks the rest of touch.
 import {
   check,
   DESKTOP,
@@ -26,10 +25,6 @@ await check('mobile-hover', async (h) => {
   const resting = await before(tok)
   await tok.tap()
   h.expect(await isShown(phone, '.gloss-popup'), 'a tap opens the gloss')
-  h.expect(
-    (await phone.locator('.gloss-pinned').count()) === 0,
-    'a tapped gloss is a preview, with no marker',
-  )
   await tok.tap()
   await settle(phone)
   h.expect(!(await isShown(phone, '.gloss-popup')), 'a second tap closes it')
