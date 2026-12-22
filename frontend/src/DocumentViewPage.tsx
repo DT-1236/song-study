@@ -2032,7 +2032,7 @@ const TokenizedText = memo(function TokenizedText({
   // selection panel, which stop their own clicks — closes the pinned popup
   // and ends the selection. Not a tap: Android sends a click for a tap on
   // blank space and iOS doesn't, so on touch a pin closes only on purpose.
-  // Not the Auto-scroll toggle either, which is switched while a pin or a
+  // Not the Auto-scroll toggle either, which is switched while a gloss or a
   // selection holds the lyrics still, and badged with which one it is. Nor
   // the Pause button: the pin stays to be read, and keeps auto-scroll from
   // scrolling before the player reports the pause.

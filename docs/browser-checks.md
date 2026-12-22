@@ -191,7 +191,7 @@ BROWSER_WEB_PORT=5211`. The test database is shared, so don't run two
 - **Don't assume where the page is scrolled.** A closed gloss sheet takes
   its room with it, and the video sits below the lyrics unless it's sticky,
   so the end of the lyrics can stop halfway up the screen. Scroll what a
-  check needs into place, as `mobile-gloss-sheet`'s low hold does.
+  check needs into place first.
 - **A touch lands on anything clickable within about 8px,** as on a phone
   (Chromium's touch adjustment), so a "tap on blank space" needs about 12px
   clear of tokens, buttons and the gloss sheet all around it, diagonals

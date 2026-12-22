@@ -1462,8 +1462,8 @@ label.search-include-videos {
   border-radius: 2px;
 }
 
-/* The token whose gloss is open, pinned or not: on touch this stands in
-   for :hover. Stronger than .phrase-outline's mere boundary, so the exact
+/* The token whose gloss is open, pinned or hovered: on touch, where a tap
+   pins and nothing hovers, this is its only highlight. Stronger than .phrase-outline's mere boundary, so the exact
    token being looked at (as opposed to the rest of its token group, see
    .phrase-outline below) is never in doubt. Solid, not tinted, so it isn't
    lost against the page's own dark background. */
