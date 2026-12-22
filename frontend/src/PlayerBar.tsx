@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, RefObject } from 'react'
-import { PinIconPaths, StrokeIcon, TapIconPaths } from './icons'
+import { BookIconPaths, StrokeIcon, TapIconPaths } from './icons'
 import { PlayIcon } from './LinePlayButton'
 import { useHeightProperty } from './useHeightProperty'
 import { usePlayerShortcuts, useSeekSeconds } from './usePlayerShortcuts'
@@ -128,7 +128,7 @@ const HOLD_BADGES: Record<
   NonNullable<AutoScrollHold>,
   { title: string; Icon: () => ReactNode }
 > = {
-  pin: { title: 'Paused while a gloss is pinned', Icon: PinIconPaths },
+  gloss: { title: 'Paused while a gloss is open', Icon: BookIconPaths },
   selection: { title: 'Paused while words are selected', Icon: TapIconPaths },
 }
 

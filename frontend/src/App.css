@@ -1462,8 +1462,8 @@ label.search-include-videos {
   border-radius: 2px;
 }
 
-/* The token whose gloss is open, pinned or not: on touch this stands in
-   for :hover. Stronger than .phrase-outline's mere boundary, so the exact
+/* The token whose gloss is open, pinned or hovered: on touch, where a tap
+   pins and nothing hovers, this is its only highlight. Stronger than .phrase-outline's mere boundary, so the exact
    token being looked at (as opposed to the rest of its token group, see
    .phrase-outline below) is never in doubt. Solid, not tinted, so it isn't
    lost against the page's own dark background. */
@@ -1582,92 +1582,6 @@ label.search-include-videos {
     inset 2px 0 0 0 var(--success),
     inset -2px 0 0 0 var(--success);
   border-radius: 3px;
-}
-
-/* The countdown while a token is held to pin its gloss: .phrase-outline's
-   top and bottom lines drawing themselves in, left to right, across the
-   whole token group, then the right cap landing at the end. Box-shadows
-   can't be drawn partway, so each member paints its slice as gradients on
-   ::after. --press-delay and --press-duration (set per member from its share
-   of the group's width) make the slices run end to end as one sweep. */
-@property --press-line {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 0%;
-}
-
-@property --press-cap {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes press-line {
-  to {
-    --press-line: 100%;
-  }
-}
-
-@keyframes press-cap {
-  to {
-    --press-cap: 2px;
-  }
-}
-
-.token[data-pressing]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--success), var(--success)) top left / var(--press-line)
-      2px no-repeat,
-    linear-gradient(var(--success), var(--success)) bottom left /
-      var(--press-line) 2px no-repeat,
-    linear-gradient(var(--success), var(--success)) left /
-      var(--press-left, 2px) 100% no-repeat,
-    linear-gradient(var(--success), var(--success)) right / var(--press-cap)
-      100% no-repeat;
-  animation: press-line var(--press-duration) linear var(--press-delay) both;
-  pointer-events: none;
-}
-
-/* The same corner radii as the finished .phrase-outline, on the group's
-   ends only, so the sweep's corners match what it turns into. */
-.token[data-pressing~='start']::after {
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
-}
-
-.token[data-pressing]:not([data-pressing~='start'])::after {
-  --press-left: 0px;
-}
-
-.token[data-pressing~='end']::after {
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
-  /* The cap lands as this member's slice finishes, which is the sweep's end. */
-  animation:
-    press-line var(--press-duration) linear var(--press-delay) both,
-    press-cap 0.01s linear calc(var(--press-delay) + var(--press-duration)) both;
-}
-
-/* A long press on a token pins its gloss, so it mustn't start the
-   platform's text selection or its copy / Look Up menu instead. The cost is
-   that lyrics can't be copied on a phone. */
-@media (hover: none) {
-  .lyrics-box .token {
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-  }
-
-  /* The gloss inside the token isn't held to pin, so its text keeps both,
-     and iOS won't let a field be typed in under user-select: none. */
-  .lyrics-box .gloss-popup {
-    -webkit-user-select: text;
-    user-select: text;
-    -webkit-touch-callout: default;
-  }
 }
 
 /* A token that starts a phrase suggestion: dashed, unlike an accepted
@@ -2035,19 +1949,6 @@ label.apply-to-all {
   display: flex;
   justify-content: flex-end;
   margin-top: 0.4rem;
-}
-
-/* Pushes the study-list icon and Close to the right. */
-.gloss-sheet-lead {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 auto 0 0;
-}
-
-.gloss-hold-hint {
-  font-size: 0.8rem;
-  color: var(--text-muted);
 }
 
 .gloss-sheet-header .study-list {

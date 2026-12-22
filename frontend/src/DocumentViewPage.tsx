@@ -68,7 +68,6 @@ import type { LyricsLine } from './timing'
 import { useHeightProperty } from './useHeightProperty'
 import { useLatest } from './useLatest'
 import { useLrclibChoice } from './useLrclibChoice'
-import { usePersistentState } from './usePersistentState'
 import { useSave } from './useSave'
 import { useServerPause } from './useServerPause'
 import { useTimingEditor, useTimingKeyPresses } from './useTimingEditor'
@@ -226,38 +225,6 @@ function phraseSpanKey(token: Token, index: number): string {
   return token.phrase_start_position !== null
     ? `phrase:${token.phrase_start_position}`
     : `solo:${index}`
-}
-
-// The elements of the token group that `tokens[index]` belongs to, whose
-// element is `element`: the same span the finished outline goes around.
-function tokenGroupElements(
-  tokens: Token[],
-  index: number,
-  element: HTMLElement,
-): HTMLElement[] {
-  const key = phraseSpanKey(tokens[index], index)
-  const group = [element]
-  for (const [step, direction] of [
-    ['previous', -1],
-    ['next', 1],
-  ] as const) {
-    let current = element
-    for (
-      let i = index + direction;
-      i >= 0 && i < tokens.length && phraseSpanKey(tokens[i], i) === key;
-      i += direction
-    ) {
-      // Line play buttons can sit between a group's tokens, so skip anything
-      // that isn't a token.
-      let sibling = current[`${step}ElementSibling`]
-      while (sibling && !sibling.classList.contains('token'))
-        sibling = sibling[`${step}ElementSibling`]
-      if (!sibling) break
-      current = sibling as HTMLElement
-      group[step === 'previous' ? 'unshift' : 'push'](current)
-    }
-  }
-  return group
 }
 
 // Whether this token is part of an accepted phrase, whose tokens are glossed
@@ -1379,8 +1346,7 @@ function mouseOnly(handler: () => void) {
   }
 }
 
-// Says the gloss was pinned (by a click, or by holding a word) rather than
-// just hovered or previewed.
+// Says the gloss was pinned by a click rather than just hovered.
 function PinnedMarker() {
   return (
     <span className="gloss-pinned">
@@ -1389,26 +1355,6 @@ function PinnedMarker() {
       </StrokeIcon>
       Pinned
     </span>
-  )
-}
-
-// The pin button in a gloss sheet's header, always shown: green while the
-// gloss is pinned, dim while it's only a preview. Toggles between the two.
-function PinToggle({
-  pinned,
-  onToggle,
-}: {
-  pinned: boolean
-  onToggle: () => void
-}) {
-  return (
-    <IconToggle
-      on={pinned}
-      label={pinned ? 'Pinned — tap to unpin' : 'Pin this gloss'}
-      onClick={onToggle}
-    >
-      <PinIconPaths />
-    </IconToggle>
   )
 }
 
@@ -1421,7 +1367,6 @@ function GlossPopup({
   onCardChanged,
   pinned,
   onClose,
-  onTogglePin,
   onSelect,
   onHoverEnter,
   onHoverLeave,
@@ -1437,8 +1382,6 @@ function GlossPopup({
   onCardChanged: (card: StudyCard) => void
   pinned: boolean
   onClose: () => void
-  // Pins the gloss if it was only previewed, or unpins it (leaving it shown).
-  onTogglePin: () => void
   // Starts a selection with this token, as a shift-click does.
   onSelect: () => void
   onHoverEnter?: () => void
@@ -1448,7 +1391,6 @@ function GlossPopup({
   // Without a mouse the gloss is a sheet at the bottom of the screen: a
   // phone has no room for it under its token.
   const sheet = useMediaQuery(NO_HOVER)
-  const [heldToPin] = usePersistentState('heldToPin', false)
   const ownWord = words.find((word) => word.piece === null)
   const studyList = ownWord && (
     <StudyListControl
@@ -1539,15 +1481,6 @@ function GlossPopup({
           a click, so tapping elsewhere can't close a pin. */}
       {sheet && (
         <div className="gloss-sheet-header">
-          <span className="gloss-sheet-lead">
-            <PinToggle pinned={pinned} onToggle={onTogglePin} />
-            {/* Nothing else says that a long press pins. */}
-            {!pinned && !heldToPin && (
-              <span className="gloss-hold-hint">
-                Hold a word to pin its gloss
-              </span>
-            )}
-          </span>
           {studyList}
           <button
             type="button"
@@ -1761,19 +1694,17 @@ const TokenSpan = memo(function TokenSpan({
   documentId,
   onTokensUpdated,
   onCardChanged,
-  onPointerDown,
   onClick,
   onSelect,
   onHoverEnter,
   onHoverLeave,
   onClose,
-  onTogglePin,
 }: {
   token: Token
   index: number
   className: string
   showPopup: boolean
-  // Whether its popup was pinned, as opposed to hovered or previewed.
+  // Whether its popup was pinned, as opposed to hovered.
   pinned: boolean
   // Every token in this token's group (see groupKey), itself included.
   instances: Token[]
@@ -1782,13 +1713,11 @@ const TokenSpan = memo(function TokenSpan({
   documentId: number
   onTokensUpdated: TokensUpdated
   onCardChanged: (card: StudyCard) => void
-  onPointerDown: (index: number, event: React.PointerEvent<HTMLElement>) => void
   onClick: (index: number, event: React.MouseEvent<HTMLElement>) => void
   onSelect: (index: number, element: HTMLElement) => void
   onHoverEnter: (tokenId: number) => void
   onHoverLeave: (tokenId: number) => void
   onClose: () => void
-  onTogglePin: (tokenId: number) => void
 }) {
   const interactive = hasPopup(token)
   const spanRef = useRef<HTMLSpanElement>(null)
@@ -1803,7 +1732,6 @@ const TokenSpan = memo(function TokenSpan({
       onPointerLeave={
         interactive ? mouseOnly(() => onHoverLeave(token.id)) : undefined
       }
-      onPointerDown={interactive ? (e) => onPointerDown(index, e) : undefined}
       // Keeps a shift-click from selecting text.
       onMouseDown={
         interactive
@@ -1825,7 +1753,6 @@ const TokenSpan = memo(function TokenSpan({
           onCardChanged={onCardChanged}
           pinned={pinned}
           onClose={onClose}
-          onTogglePin={() => onTogglePin(token.id)}
           onSelect={() => {
             if (spanRef.current) onSelect(index, spanRef.current)
           }}
@@ -1836,14 +1763,6 @@ const TokenSpan = memo(function TokenSpan({
     </span>
   )
 })
-
-// How long a touch held on a token takes to pin its gloss.
-const LONG_PRESS_MS = 500
-// How far a held touch can move and still count as held in place.
-const PRESS_SLOP_PX = 10
-// How long a tap holds auto-scroll after the finger lifts, if the click the
-// tap sends never comes. Generous, for a slow phone's late click.
-const CLICK_WAIT_MS = 1000
 
 const TokenizedText = memo(function TokenizedText({
   tokens,
@@ -1877,14 +1796,9 @@ const TokenizedText = memo(function TokenizedText({
   // time that changes, and with null once these lyrics are gone.
   onAutoScrollHoldChange: (hold: AutoScrollHold) => void
 }) {
-  // On touch, a tapped token's preview is hoveredId too.
+  // Only a mouse hovers: a tap pins.
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [pinnedId, setPinnedId] = useState<number | null>(null)
-  // Whether a touch is held on a token, which pins its gloss if held long
-  // enough. It holds auto-scroll as a pin does, but isn't shown as one: most
-  // presses are taps or swipes.
-  const pressingRef = useRef(false)
-  const [, setHeldToPin] = usePersistentState('heldToPin', false)
   // Positions of the tokens shift-clicked together, ascending, to decide for
   // (or, later, group) at once. They stay valid while this is mounted:
   // tokens are only ever replaced in place, and new text remounts it.
@@ -1910,10 +1824,15 @@ const TokenizedText = memo(function TokenizedText({
     }
   }, [tokens])
 
-  // A pinned gloss or a selection is being read, so auto-scroll waits until
-  // it's gone rather than moving the tokens it's about out from under it.
+  // A gloss (pinned or hovered) or a selection is being read, so auto-scroll
+  // waits until it's gone rather than moving the tokens it's about out from
+  // under it, and the cursor with them.
   const autoScrollHold: AutoScrollHold =
-    selected.length > 0 ? 'selection' : pinnedId !== null ? 'pin' : null
+    selected.length > 0
+      ? 'selection'
+      : pinnedId !== null || hoveredId !== null
+        ? 'gloss'
+        : null
   useEffect(() => {
     onAutoScrollHoldChange(autoScrollHold)
     return () => onAutoScrollHoldChange(null)
@@ -1921,14 +1840,11 @@ const TokenizedText = memo(function TokenizedText({
 
   const boxRef = useRef<HTMLDivElement>(null)
   // Once the hold ends, this scrolls straight back to the line being sung.
-  // A press's end doesn't: a swipe is the reader scrolling, and a tap scrolls
-  // back from its click (see handleClick).
-  const scrollToPlaying = useScrollPlayingIntoView(
+  useScrollPlayingIntoView(
     boxRef,
     playingLine,
     autoScroll && autoScrollHold === null,
     playing,
-    pressingRef,
   )
 
   const sheet = useMediaQuery(NO_HOVER)
@@ -2037,172 +1953,19 @@ const TokenizedText = memo(function TokenizedText({
   // Which kind of pointer the latest press came from, read by the click
   // that follows it: a click isn't a PointerEvent in every browser.
   const pointerTypeRef = useRef('mouse')
-  // Set when a long press pins, so the click its release may send does
-  // nothing: on the token it would unpin it again, and the sheet may have
-  // opened under the finger. Cleared on the next press, as browsers differ
-  // on whether that click comes at all.
-  const swallowClickRef = useRef(false)
-  // Ends the press being held, if any.
-  const endPressRef = useRef<(() => void) | null>(null)
-  // Set while a tap's hold on auto-scroll waits for the tap's click. It ends
-  // there, not as the finger lifts: scrolling to the line being sung first
-  // would move another word under the finger for the click to land on.
-  const tapHoldTimeoutRef = useRef<number | null>(null)
-
-  // Ends a tap's hold on auto-scroll, if one is waiting.
-  function endTapHold() {
-    if (tapHoldTimeoutRef.current === null) return
-    window.clearTimeout(tapHoldTimeoutRef.current)
-    tapHoldTimeoutRef.current = null
-    pressingRef.current = false
-  }
 
   useEffect(() => {
     return () => {
       if (hoverLeaveTimeoutRef.current !== null) {
         window.clearTimeout(hoverLeaveTimeoutRef.current)
       }
-      if (tapHoldTimeoutRef.current !== null) {
-        window.clearTimeout(tapHoldTimeoutRef.current)
-      }
-      endPressRef.current?.()
     }
   }, [])
-
-  // A touch (or pen) pressing a token: held in place for LONG_PRESS_MS, it
-  // pins the token's gloss.
-  function handlePointerDown(
-    index: number,
-    event: React.PointerEvent<HTMLElement>,
-  ) {
-    // Holding the text of the token's gloss, which is inside the token,
-    // isn't holding the token. While selecting, a hold is just a tap.
-    if (
-      event.pointerType === 'mouse' ||
-      (event.target as Element).closest('.gloss-popup') ||
-      selected.length > 0
-    )
-      return
-    endPressRef.current?.()
-    endTapHold()
-    const id = tokens[index].id
-    const { pointerId, clientX, clientY } = event
-    const pressedElements = tokenGroupElements(
-      tokens,
-      index,
-      event.currentTarget,
-    )
-    pressingRef.current = true
-    const timer = window.setTimeout(() => {
-      endPress()
-      swallowClickRef.current = true
-      setHoveredId(null)
-      setPinnedId(id)
-      setHeldToPin(true)
-    }, LONG_PRESS_MS)
-    // Marked on the elements rather than in state, so holding a token doesn't
-    // re-render the whole token loop; React never sets this attribute, so it
-    // survives the tokens' own re-renders.
-    // Each member's slice of the countdown sweep, by its share of the
-    // group's width, so the lines cross the group at one steady speed.
-    const widths = pressedElements.map((e) => e.getBoundingClientRect().width)
-    const totalWidth = widths.reduce((sum, w) => sum + w, 0)
-    let sweptWidth = 0
-    pressedElements.forEach((element, i) => {
-      element.style.setProperty(
-        '--press-delay',
-        `${(LONG_PRESS_MS * sweptWidth) / totalWidth}ms`,
-      )
-      element.style.setProperty(
-        '--press-duration',
-        `${(LONG_PRESS_MS * widths[i]) / totalWidth}ms`,
-      )
-      sweptWidth += widths[i]
-      // Which ends of the group this member is, for the sweep's caps.
-      element.dataset.pressing = [
-        i === 0 && 'start',
-        i === pressedElements.length - 1 && 'end',
-      ]
-        .filter(Boolean)
-        .join(' ')
-    })
-
-    const stopCountdown = () => {
-      window.clearTimeout(timer)
-      for (const element of pressedElements) {
-        delete element.dataset.pressing
-        element.style.removeProperty('--press-delay')
-        element.style.removeProperty('--press-duration')
-      }
-    }
-    // Ends the countdown once the touch moves off, but keeps listening for
-    // the cancel a scroll ends in.
-    const handleMove = (e: PointerEvent) => {
-      if (
-        e.pointerId === pointerId &&
-        Math.hypot(e.clientX - clientX, e.clientY - clientY) > PRESS_SLOP_PX
-      ) {
-        stopCountdown()
-        window.removeEventListener('pointermove', handleMove)
-      }
-    }
-    // A tap: its hold lasts until its click (see tapHoldTimeoutRef).
-    const handleUp = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return
-      stopListening()
-      tapHoldTimeoutRef.current = window.setTimeout(endTapHold, CLICK_WAIT_MS)
-    }
-    // The browser took the touch over to scroll: a swipe, which closes a
-    // preview as one starting anywhere else does.
-    const handleCancel = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return
-      endPress()
-      setHoveredId(null)
-    }
-    const listening = new AbortController()
-    function stopListening() {
-      stopCountdown()
-      listening.abort()
-      endPressRef.current = null
-    }
-    function endPress() {
-      stopListening()
-      pressingRef.current = false
-    }
-    const { signal } = listening
-    window.addEventListener('pointermove', handleMove, { signal })
-    window.addEventListener('pointerup', handleUp, { signal })
-    window.addEventListener('pointercancel', handleCancel, { signal })
-    endPressRef.current = endPress
-  }
-
-  const handlePointerDownRef = useLatest(handlePointerDown)
-  const onTokenPointerDown = useCallback(
-    (index: number, event: React.PointerEvent<HTMLElement>) =>
-      handlePointerDownRef.current(index, event),
-    [handlePointerDownRef],
-  )
 
   const closeGloss = useCallback(() => {
     setPinnedId(null)
     setHoveredId(null)
   }, [])
-
-  // Read through a ref so togglePin keeps one identity and pinning a token
-  // doesn't re-render every memoized TokenSpan.
-  const pinnedIdRef = useLatest(pinnedId)
-  const togglePin = useCallback(
-    (id: number) => {
-      if (pinnedIdRef.current === id) {
-        setPinnedId(null)
-        setHoveredId(id)
-      } else {
-        setHoveredId(null)
-        setPinnedId(id)
-      }
-    },
-    [pinnedIdRef],
-  )
 
   const handleHoverEnter = useCallback((tokenId: number) => {
     if (hoverLeaveTimeoutRef.current !== null) {
@@ -2223,14 +1986,6 @@ const TokenizedText = memo(function TokenizedText({
 
   function handleClick(index: number, event: React.MouseEvent<HTMLElement>) {
     event.stopPropagation()
-    // A tap lets go as an unpin does, back to the line being sung. That
-    // comes before the preview this opens scrolls its own word into view,
-    // which waits a render, for the preview's element. Under a pin or a
-    // selection, the hold ending (if this ends it) scrolls back instead.
-    if (tapHoldTimeoutRef.current !== null) {
-      endTapHold()
-      if (autoScroll && playing && autoScrollHold === null) scrollToPlaying()
-    }
     if (event.shiftKey) {
       setPinnedId(null)
       toggleSelected(index, event.currentTarget)
@@ -2247,15 +2002,7 @@ const TokenizedText = memo(function TokenizedText({
       setSelected([])
     }
     const id = tokens[index].id
-    if (pointerTypeRef.current === 'mouse') {
-      setPinnedId((prev) => (prev === id ? null : id))
-      return
-    }
-    // A tap previews the token's gloss in place of whatever was showing, or
-    // closes it if it was this token's.
-    const showing = pinnedId ?? hoveredId
-    setPinnedId(null)
-    setHoveredId(showing === id ? null : id)
+    setPinnedId((prev) => (prev === id ? null : id))
   }
 
   // Unpins the token and starts a selection with it, as a shift-click does.
@@ -2285,7 +2032,7 @@ const TokenizedText = memo(function TokenizedText({
   // selection panel, which stop their own clicks — closes the pinned popup
   // and ends the selection. Not a tap: Android sends a click for a tap on
   // blank space and iOS doesn't, so on touch a pin closes only on purpose.
-  // Not the Auto-scroll toggle either, which is switched while a pin or a
+  // Not the Auto-scroll toggle either, which is switched while a gloss or a
   // selection holds the lyrics still, and badged with which one it is. Nor
   // the Pause button: the pin stays to be read, and keeps auto-scroll from
   // scrolling before the player reports the pause.
@@ -2306,37 +2053,14 @@ const TokenizedText = memo(function TokenizedText({
     return () => document.removeEventListener('click', dismiss)
   }, [playingRef])
 
-  // Every press and click, before anything else sees them. A press records
-  // its pointer for the click that may follow, and on touch, one anywhere
-  // but a token, its gloss or the player bar closes a preview. A scroll
-  // starts with a press too, so this covers swipes. Nothing listens for
-  // scroll itself: the line being sung and the keyboard opening for an
-  // input both scroll the page without a touch, and neither should close a
-  // preview.
+  // Records each press's pointer for the click that may follow, before
+  // anything else sees the press.
   useEffect(() => {
     function handlePress(event: PointerEvent) {
       pointerTypeRef.current = event.pointerType
-      swallowClickRef.current = false
-      if (
-        event.pointerType === 'mouse' ||
-        (event.target instanceof Element &&
-          event.target.closest('.token.has-gloss, .gloss-popup, .player-bar'))
-      )
-        return
-      setHoveredId(null)
-    }
-    function swallowClick(event: MouseEvent) {
-      if (!swallowClickRef.current) return
-      swallowClickRef.current = false
-      event.stopPropagation()
-      event.preventDefault()
     }
     document.addEventListener('pointerdown', handlePress, true)
-    document.addEventListener('click', swallowClick, true)
-    return () => {
-      document.removeEventListener('pointerdown', handlePress, true)
-      document.removeEventListener('click', swallowClick, true)
-    }
+    return () => document.removeEventListener('pointerdown', handlePress, true)
   }, [])
 
   useEffect(() => {
@@ -2367,18 +2091,6 @@ const TokenizedText = memo(function TokenizedText({
       <div
         ref={boxRef}
         className={lineTimings ? 'lyrics-box has-line-play' : 'lyrics-box'}
-        onContextMenu={(e) => {
-          // A long press on a token pins it, rather than opening the
-          // platform's text menu over the countdown. The gloss's own text
-          // keeps its menu.
-          const target = e.target as Element
-          if (
-            pointerTypeRef.current !== 'mouse' &&
-            target.closest('.token') &&
-            !target.closest('.gloss-popup')
-          )
-            e.preventDefault()
-        }}
       >
         {tokens.map((token, index) => {
           // Lines past the last timing (blank ones at the end) have none.
@@ -2465,13 +2177,11 @@ const TokenizedText = memo(function TokenizedText({
                 documentId={documentId}
                 onTokensUpdated={onTokensUpdated}
                 onCardChanged={onCardChanged}
-                onPointerDown={onTokenPointerDown}
                 onClick={onTokenClick}
                 onSelect={onTokenSelect}
                 onHoverEnter={handleHoverEnter}
                 onHoverLeave={handleHoverLeave}
                 onClose={closeGloss}
-                onTogglePin={togglePin}
               />
             </Fragment>
           )
