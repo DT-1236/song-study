@@ -90,7 +90,7 @@ definitions, with playback synced alongside the text.
 
 ## Getting started
 
-Prerequisites: Docker (for PostgreSQL), Python 3.11+, Node 18+.
+Prerequisites: Docker (for PostgreSQL), Python 3.11+, Node 26 (`.nvmrc`).
 
 ```bash
 cp .env.example .env

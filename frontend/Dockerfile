@@ -1,4 +1,5 @@
-FROM node:22-slim AS build
+# The Node major version, kept in step with /.nvmrc and the CI workflows.
+FROM node:26-slim AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
